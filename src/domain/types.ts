@@ -1,0 +1,120 @@
+export type QuoteMode = 'quick' | 'precise'
+export type MoneyBasis = 'tax-inclusive' | 'pre-tax'
+export type QuotePhase = 'early' | 'middle' | 'late'
+export type QuoteStatus = 'draft' | 'sent' | 'confirmed' | 'void'
+export type CompensationScope = 'category' | 'phase' | 'all'
+export type RoundingUnitYuan = 0.01 | 1 | 10 | 100 | 1000
+
+export interface PhaseWeights {
+  early: number
+  middle: number
+  late: number
+}
+
+export interface QuoteItem {
+  id: string
+  name: string
+  weight: number
+  amountLockCents: number | null
+}
+
+export interface QuoteCategory {
+  id: string
+  name: string
+  enabled: boolean
+  phase: QuotePhase
+  baseWeight: number
+  creativeScore: number
+  percentageLockBps: number | null
+  amountLockCents: number | null
+  items: QuoteItem[]
+}
+
+export interface QuoteMetadata {
+  projectName: string
+  customerName: string
+  quoteNumber: string
+  quoteDate: string
+  validUntil: string
+  currency: 'CNY'
+  notes: string
+}
+
+export interface QuoteDocument {
+  schemaVersion: 1
+  id: string
+  mode: QuoteMode
+  status: QuoteStatus
+  metadata: QuoteMetadata
+  totalCents: number
+  moneyBasis: MoneyBasis
+  taxRateBps: number
+  phaseWeights: PhaseWeights
+  creativeBias: number
+  compensationScope: CompensationScope
+  roundingUnitYuan: RoundingUnitYuan
+  categories: QuoteCategory[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AllocatedItem {
+  itemId: string
+  categoryId: string
+  inclusiveCents: number
+  preTaxCents: number
+  taxCents: number
+  locked: boolean
+  balancingRemainder: boolean
+}
+
+export interface AllocatedCategory {
+  categoryId: string
+  inclusiveCents: number
+  preTaxCents: number
+  taxCents: number
+  percentageBps: number
+  locked: boolean
+  items: AllocatedItem[]
+}
+
+export interface AllocationIssue {
+  code:
+    | 'NO_ACTIVE_CATEGORY'
+    | 'LOCKS_EXCEED_TOTAL'
+    | 'LOCKED_SUM_MISMATCH'
+    | 'ITEM_LOCKS_EXCEED_CATEGORY'
+    | 'INVALID_WEIGHT'
+  message: string
+  categoryId?: string
+}
+
+export interface QuoteAllocation {
+  inclusiveTotalCents: number
+  preTaxTotalCents: number
+  taxTotalCents: number
+  categories: AllocatedCategory[]
+  issues: AllocationIssue[]
+}
+
+export interface QuoteVersion {
+  id: string
+  quoteId: string
+  versionNumber: number
+  label: string
+  note: string
+  source: 'manual' | 'export' | 'restore'
+  snapshot: QuoteDocument
+  createdAt: string
+}
+
+export interface QuoteListRecord {
+  id: string
+  projectName: string
+  customerName: string
+  quoteNumber: string
+  status: QuoteStatus
+  totalCents: number
+  updatedAt: string
+  versionCount: number
+}

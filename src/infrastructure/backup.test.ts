@@ -1,0 +1,108 @@
+import 'fake-indexeddb/auto'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createQuoteDatabase, type QuoteDatabase } from './database'
+import {
+  exportDatabaseBackup,
+  importDatabaseBackup,
+  parseQuoteImport,
+  serializeBackup,
+} from './backup'
+
+describe('JSON backup and R14 migration', () => {
+  let database: QuoteDatabase
+
+  beforeEach(() => {
+    database = createQuoteDatabase(
+      `frog-quote-backup-test-${crypto.randomUUID()}`,
+    )
+  })
+
+  afterEach(async () => {
+    database.close()
+    await database.delete()
+  })
+
+  it('migrates an R14 JSON payload into schemaVersion 1', async () => {
+    const r14 = {
+      _v: '4.2',
+      total: 100000,
+      taxRate: 0.06,
+      proj: 'R14 项目',
+      qDate: '2026-08-01',
+      sp: { x: 0.25, y: -0.2 },
+      cats: [
+        {
+          id: 'cat-a',
+          name: '前期策划',
+          on: true,
+          lock: 20,
+          bw: 20,
+          phase: 'early',
+          cb: 0.9,
+          subs: [
+            {
+              id: 'item-a',
+              name: '脚本',
+              w: 100,
+            },
+          ],
+        },
+      ],
+      schemes: [{ id: 'scheme-a' }],
+    }
+
+    const parsed = parseQuoteImport(JSON.stringify(r14))
+    expect(parsed.migratedFrom).toBe('r14')
+    expect(parsed.backup.quotes[0]).toEqual(
+      expect.objectContaining({
+        schemaVersion: 1,
+        totalCents: 10_000_000,
+        taxRateBps: 600,
+      }),
+    )
+    expect(parsed.backup.quotes[0].categories[0]).toEqual(
+      expect.objectContaining({
+        phase: 'early',
+        percentageLockBps: 2000,
+      }),
+    )
+    expect(parsed.warnings[0]).toContain('方案模板')
+
+    const result = await importDatabaseBackup(r14, {
+      database,
+      mode: 'replace',
+    })
+    expect(result.quoteCount).toBe(1)
+    expect(result.migratedFrom).toBe('r14')
+    await expect(database.quotes.count()).resolves.toBe(1)
+  })
+
+  it('round-trips a complete database backup', async () => {
+    const parsed = parseQuoteImport({
+      _v: '4.2',
+      total: 88000,
+      taxStr: '6',
+      proj: '完整备份',
+      qDate: '2026-08-11',
+      cats: [],
+    })
+    await importDatabaseBackup(parsed.backup, {
+      database,
+      mode: 'replace',
+    })
+
+    const backup = await exportDatabaseBackup(
+      database,
+      '2026-08-11T04:00:00.000Z',
+    )
+    const serialized = serializeBackup(backup)
+    const reparsed = parseQuoteImport(serialized)
+
+    expect(reparsed.migratedFrom).toBe('backup-v1')
+    expect(reparsed.backup.exportedAt).toBe(
+      '2026-08-11T04:00:00.000Z',
+    )
+    expect(reparsed.backup.quotes[0].totalCents).toBe(8_800_000)
+  })
+})
+
