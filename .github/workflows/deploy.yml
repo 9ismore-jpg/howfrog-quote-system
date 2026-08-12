@@ -2,7 +2,7 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: ["好蛙报价系统"]
+    branches: ["main", "好蛙报价系统"]
   workflow_dispatch:
 
 permissions:
