@@ -5,6 +5,7 @@ import type {
   QuoteDocument,
   QuotePhase,
 } from '../domain/types'
+import { createUuid } from '../lib/id'
 import { quoteDocumentSchema } from './schemas'
 
 const legacyItemSchema = z.object({
@@ -51,7 +52,7 @@ export interface R14MigrationResult {
 }
 
 function defaultIdFactory(prefix: string): string {
-  return `${prefix}_${crypto.randomUUID()}`
+  return `${prefix}_${createUuid()}`
 }
 
 function clamp(value: number, minimum: number, maximum: number): number {

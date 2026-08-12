@@ -11,6 +11,7 @@ import {
   quoteDocumentSchema,
   quoteVersionSchema,
 } from './schemas'
+import { createUuid } from '../lib/id'
 
 export interface CreateVersionOptions {
   label?: string
@@ -32,7 +33,7 @@ export interface RestoreVersionResult {
 }
 
 function createIdentifier(prefix: string): string {
-  return `${prefix}_${crypto.randomUUID()}`
+  return `${prefix}_${createUuid()}`
 }
 
 function cloneQuote(quote: QuoteDocument): QuoteDocument {
