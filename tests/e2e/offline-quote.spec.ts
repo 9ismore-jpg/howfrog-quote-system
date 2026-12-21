@@ -326,6 +326,17 @@ test('V3 版式 C（照片上传、自由拖拽与缩放）与版式 D（5 款 A
     .click()
   await expect(photoLayer).toHaveCSS('transform', /matrix/)
 
+  // Regression: in print/PDF media, rotated photo must NOT use a blurred box-shadow
+  // (Chromium Skia PDF rasterizes blurred rotated box-shadow into a gray AABB box)
+  await page.emulateMedia({ media: 'print' })
+  const printPhotoStyle = await photoLayer.evaluate((el) => {
+    const cs = window.getComputedStyle(el)
+    return { boxShadow: cs.boxShadow, outlineStyle: cs.outlineStyle }
+  })
+  expect(printPhotoStyle.outlineStyle).toBe('none')
+  expect(printPhotoStyle.boxShadow).toMatch(/2px 3px 0px 0px/)
+  await page.emulateMedia({ media: 'screen' })
+
   await page.screenshot({
     path: '/Users/cody/Documents/AI/MINI-WORK/062_报价单设计/Agent/previews/v3_web_layout_c.png',
   })

@@ -1170,7 +1170,6 @@ export function LayoutCVintageLedger({
             border: '0.8px solid #D5D2CA',
             borderRadius: 1.5,
             padding: '4px 4px 18px 4px',
-            boxShadow: '2px 3px 10px rgba(0, 0, 0, 0.08)',
             cursor: onPhotoChange
               ? dragging === 'move'
                 ? 'grabbing'

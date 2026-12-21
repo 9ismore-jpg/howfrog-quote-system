@@ -2093,6 +2093,10 @@ textarea {
   accent-color: var(--lime);
 }
 
+.vintage-photo-layer {
+  box-shadow: 2px 3px 10px rgba(0, 0, 0, 0.08);
+}
+
 .vintage-photo-layer:hover {
   outline: 1.5px dashed rgba(43, 79, 138, 0.55);
   outline-offset: 2px;
@@ -2452,5 +2456,13 @@ textarea {
   .a4-sheet {
     width: 595px !important;
     min-height: 842px !important;
+  }
+
+  .vintage-photo-layer,
+  .vintage-photo-layer:hover,
+  .vintage-photo-layer.is-dragging {
+    outline: none !important;
+    /* Keep 0px blur in print/PDF so rotated photos render pure vector shadow without Chromium Skia SMask gray box */
+    box-shadow: 2px 3px 0 0 rgba(26, 26, 24, 0.08) !important;
   }
 }
