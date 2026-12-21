@@ -1,5 +1,18 @@
 import { z } from 'zod'
-import type { QuoteDocument, QuoteVersion } from '../domain/types'
+import type {
+  ProjectFolder,
+  QuoteDocument,
+  QuoteVersion,
+} from '../domain/types'
+
+export const projectFolderSchema: z.ZodType<ProjectFolder> = z.object({
+  id: z.string().min(1),
+  name: z.string(),
+  customerName: z.string(),
+  notes: z.string().optional(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
 
 const quoteItemSchema = z.object({
   id: z.string().min(1),
@@ -35,15 +48,38 @@ const quoteTermSchema = z.object({
   body: z.string(),
 })
 
+const quotePhotoOverlaySchema = z.object({
+  dataUrl: z.string(),
+  x: z.number().finite(),
+  y: z.number().finite(),
+  width: z.number().finite().positive(),
+  rotation: z.number().finite().optional(),
+  caption: z.string(),
+  visible: z.boolean(),
+})
+
+const retroAsciiConfigSchema = z.object({
+  cardPreset: z.enum(['frog', 'floppy', 'disc', 'horse', 'frame', 'custom']),
+  customCardAscii: z.string(),
+  cardTitle: z.string(),
+  cardFooterLeft: z.string(),
+  bannerMode: z.enum(['wave', 'grid', 'text', 'custom', 'hidden']),
+  bannerText: z.string(),
+})
+
 export const quoteDocumentSchema: z.ZodType<QuoteDocument> = z.object({
   schemaVersion: z.literal(1),
   id: z.string().min(1),
+  folderId: z.string().min(1).optional(),
+  quoteTitle: z.string().optional(),
   mode: z.enum(['items', 'quick', 'precise']),
   status: z.enum(['draft', 'sent', 'confirmed', 'void']),
   templateId: z.string().min(1).optional(),
   headerLogoStyle: z.enum(['droplets', 'frog', 'asterisk']).optional(),
   headerLogoColor: z.enum(['lime', 'white', 'black']).optional(),
   showClientSign: z.boolean().optional(),
+  photoOverlay: quotePhotoOverlaySchema.optional(),
+  retroAscii: retroAsciiConfigSchema.optional(),
   metadata: z.object({
     projectName: z.string(),
     customerName: z.string(),

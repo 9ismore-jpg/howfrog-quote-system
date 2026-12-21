@@ -1,6 +1,8 @@
 import type { BrandAssets, QuoteTemplateDefinition } from './types'
 import { LayoutAReceipt } from './v2/LayoutAReceipt'
 import { LayoutBTerminal } from './v2/LayoutBTerminal'
+import { LayoutCVintageLedger } from './v3/LayoutCVintageLedger'
+import { LayoutDRetroAscii } from './v3/LayoutDRetroAscii'
 
 /**
  * Extensible Visual Template Registry.
@@ -49,6 +51,26 @@ export const QUOTE_TEMPLATES: QuoteTemplateDefinition[] = [
     theme: 'dark',
     swatch: '#0C0C0B',
     Component: LayoutBTerminal,
+  },
+  {
+    id: 'v3-c-vintage',
+    version: 'v3',
+    group: '版式 C · 复古联单',
+    label: '版式 C · 复古',
+    shortLabel: 'C 复古',
+    theme: 'light',
+    swatch: '#C44536',
+    Component: LayoutCVintageLedger,
+  },
+  {
+    id: 'v3-d-retro',
+    version: 'v3',
+    group: '版式 D · 代码 UI',
+    label: '版式 D · 代码',
+    shortLabel: 'D 代码',
+    theme: 'light',
+    swatch: '#DCFF45',
+    Component: LayoutDRetroAscii,
   },
 ]
 

@@ -6,13 +6,19 @@ import type {
   QuoteAllocation,
   QuoteDocument,
   QuotePhase,
+  QuotePhotoOverlay,
   QuoteTerm,
+  RetroAsciiConfig,
 } from '../domain/types'
 import {
   DEFAULT_HEADER_LOGO_COLOR,
   DEFAULT_HEADER_LOGO_STYLE,
   DEFAULT_ISSUER_NAME,
 } from './brandLogos'
+import {
+  resolvePhotoOverlay,
+  resolveRetroAsciiConfig,
+} from './v3/asciiPresets'
 
 export type TemplateThemeMode = 'light' | 'dark'
 
@@ -57,12 +63,17 @@ export interface QuoteRenderModel {
   terms: QuoteTerm[]
   notes: string
   showClientSign: boolean
+  photoOverlay: QuotePhotoOverlay
+  retroAscii: RetroAsciiConfig
 }
 
 export interface QuoteTemplateProps {
   model: QuoteRenderModel
   assets: BrandAssets
   theme: TemplateThemeMode
+  previewScale?: number
+  onPhotoChange?: (patch: Partial<QuotePhotoOverlay>) => void
+  onRequestPhotoUpload?: () => void
 }
 
 export interface QuoteTemplateDefinition {
@@ -104,6 +115,8 @@ export function buildQuoteRenderModel(
   const issuerName = quote.metadata.issuerName ?? DEFAULT_ISSUER_NAME
   const headerLogoStyle = quote.headerLogoStyle ?? DEFAULT_HEADER_LOGO_STYLE
   const headerLogoColor = quote.headerLogoColor ?? DEFAULT_HEADER_LOGO_COLOR
+  const photoOverlay = resolvePhotoOverlay(quote.photoOverlay)
+  const retroAscii = resolveRetroAsciiConfig(quote.retroAscii)
 
   if (quote.mode === 'items') {
     const rows: RenderLineRow[] = lineSummary.rows.map((row, idx) => ({
@@ -135,6 +148,8 @@ export function buildQuoteRenderModel(
       terms: quote.terms ?? [],
       notes: quote.metadata.notes,
       showClientSign: quote.showClientSign ?? true,
+      photoOverlay,
+      retroAscii,
     }
   }
 
@@ -180,5 +195,7 @@ export function buildQuoteRenderModel(
     terms: quote.terms ?? [],
     notes: quote.metadata.notes,
     showClientSign: quote.showClientSign ?? true,
+    photoOverlay,
+    retroAscii,
   }
 }

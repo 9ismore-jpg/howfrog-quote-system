@@ -1,4 +1,8 @@
-import type { QuoteDocument, QuoteVersion } from '../../domain/types'
+import type {
+  ProjectFolder,
+  QuoteDocument,
+  QuoteVersion,
+} from '../../domain/types'
 import {
   createBackupPayload,
   exportDatabaseBackup,
@@ -18,11 +22,12 @@ export function createQuoteJsonBackup(
   quote: QuoteDocument,
   versions: QuoteVersion[] = [],
   exportedAt?: string,
+  projects?: ProjectFolder[],
 ): QuoteBackupV1 {
   const matchingVersions = versions.filter(
     (version) => version.quoteId === quote.id,
   )
-  return createBackupPayload([quote], matchingVersions, exportedAt)
+  return createBackupPayload([quote], matchingVersions, exportedAt, projects)
 }
 
 export async function createDatabaseBackupJsonBlob(
@@ -35,11 +40,14 @@ export async function createDatabaseBackupJsonBlob(
 export function downloadQuoteJsonBackup(
   quote: QuoteDocument,
   versions: QuoteVersion[] = [],
+  projects?: ProjectFolder[],
 ): void {
   const project =
     quote.metadata.projectName || quote.metadata.quoteNumber || 'quote'
   downloadBlob(
-    createBackupJsonBlob(createQuoteJsonBackup(quote, versions)),
+    createBackupJsonBlob(
+      createQuoteJsonBackup(quote, versions, undefined, projects),
+    ),
     `${sanitizeFileName(project)}_${quote.metadata.quoteDate}.json`,
   )
 }

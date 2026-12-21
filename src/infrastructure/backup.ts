@@ -1,11 +1,16 @@
 import { z } from 'zod'
-import type { QuoteDocument, QuoteVersion } from '../domain/types'
+import type {
+  ProjectFolder,
+  QuoteDocument,
+  QuoteVersion,
+} from '../domain/types'
 import {
   getQuoteDatabase,
   type QuoteDatabase,
 } from './database'
 import { isR14QuoteData, migrateR14Quote } from './r14Migration'
 import {
+  projectFolderSchema,
   quoteDocumentSchema,
   quoteVersionSchema,
 } from './schemas'
@@ -17,6 +22,7 @@ const backupSchemaV1 = z.object({
   format: z.literal(BACKUP_FORMAT),
   schemaVersion: z.literal(BACKUP_SCHEMA_VERSION),
   exportedAt: z.string(),
+  projects: z.array(projectFolderSchema).optional(),
   quotes: z.array(quoteDocumentSchema),
   versions: z.array(quoteVersionSchema),
 })
@@ -25,6 +31,7 @@ export interface QuoteBackupV1 {
   format: typeof BACKUP_FORMAT
   schemaVersion: typeof BACKUP_SCHEMA_VERSION
   exportedAt: string
+  projects?: ProjectFolder[]
   quotes: QuoteDocument[]
   versions: QuoteVersion[]
 }
@@ -59,11 +66,13 @@ export function createBackupPayload(
   quotes: QuoteDocument[],
   versions: QuoteVersion[],
   exportedAt = new Date().toISOString(),
+  projects?: ProjectFolder[],
 ): QuoteBackupV1 {
   return backupSchemaV1.parse({
     format: BACKUP_FORMAT,
     schemaVersion: BACKUP_SCHEMA_VERSION,
     exportedAt,
+    ...(projects && projects.length > 0 ? { projects } : {}),
     quotes,
     versions,
   })
@@ -77,11 +86,12 @@ export async function exportDatabaseBackup(
   database: QuoteDatabase = getQuoteDatabase(),
   exportedAt = new Date().toISOString(),
 ): Promise<QuoteBackupV1> {
-  const [quotes, versions] = await Promise.all([
+  const [projects, quotes, versions] = await Promise.all([
+    database.projects.toArray(),
     database.quotes.toArray(),
     database.versions.toArray(),
   ])
-  return createBackupPayload(quotes, versions, exportedAt)
+  return createBackupPayload(quotes, versions, exportedAt, projects)
 }
 
 export function parseQuoteImport(
@@ -136,12 +146,26 @@ export async function importDatabaseBackup(
 
   await database.transaction(
     'rw',
+    database.projects,
     database.quotes,
     database.versions,
     async () => {
       if (mode === 'replace') {
         await database.versions.clear()
         await database.quotes.clear()
+        await database.projects.clear()
+      }
+
+      for (const project of parsed.backup.projects ?? []) {
+        const existing = await database.projects.get(project.id)
+        if (
+          mode === 'merge' &&
+          existing &&
+          existing.updatedAt > project.updatedAt
+        ) {
+          continue
+        }
+        await database.projects.put(project)
       }
 
       for (const quote of parsed.backup.quotes) {

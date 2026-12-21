@@ -3,9 +3,12 @@ import {
   Download,
   FileDown,
   FileJson,
+  FilePlus2,
+  Folder,
   FolderOpen,
+  FolderPlus,
   History,
-  Plus,
+  Lock,
   Redo2,
   Save,
   Undo2,
@@ -20,7 +23,9 @@ import {
 import { IconButton } from './controls'
 
 export function TopBar({
-  projectName,
+  folderName,
+  folderQuoteCount,
+  quoteTitle,
   quoteNumber,
   templateId,
   saveState,
@@ -31,17 +36,21 @@ export function TopBar({
   onSelectTemplate,
   onUndo,
   onRedo,
-  onNew,
+  onNewIteration,
   onOpenProjects,
+  onCreateProject,
   onOpenHistory,
   onSaveVersion,
   onImport,
   onExportJson,
   onExportCsv,
   onExportPdf,
+  onLock,
   exportDisabled,
 }: {
-  projectName: string
+  folderName: string
+  folderQuoteCount: number
+  quoteTitle: string
   quoteNumber: string
   templateId: string
   saveState: 'idle' | 'saving' | 'saved' | 'error'
@@ -52,14 +61,16 @@ export function TopBar({
   onSelectTemplate: (templateId: string) => void
   onUndo: () => void
   onRedo: () => void
-  onNew: () => void
+  onNewIteration: () => void
   onOpenProjects: () => void
+  onCreateProject: () => void
   onOpenHistory: () => void
   onSaveVersion: () => void
   onImport: (file: File) => void
   onExportJson: () => void
   onExportCsv: () => void
   onExportPdf: () => void
+  onLock: () => void
   exportDisabled: boolean
 }) {
   const assets = resolveBrandAssets(import.meta.env.BASE_URL)
@@ -87,12 +98,21 @@ export function TopBar({
             className="brand-wm-img"
           />
         </div>
-        <div className="brand-text">
-          <strong>好蛙报价</strong>
-          <span>
-            {projectName || '未命名项目'} · {quoteNumber}
+        <button
+          type="button"
+          className="brand-text brand-context-btn"
+          title="点击切换项目文件夹或管理报价迭代"
+          onClick={onOpenProjects}
+        >
+          <span className="brand-folder-line">
+            <Folder size={11} />
+            <strong>{folderName || '未分类项目'}</strong>
+            <em className="brand-count-badge">{folderQuoteCount} 份</em>
           </span>
-        </div>
+          <span className="brand-quote-line">
+            {quoteTitle || '初版报价'} · {quoteNumber}
+          </span>
+        </button>
       </div>
 
       <div
@@ -132,16 +152,26 @@ export function TopBar({
           </IconButton>
         </div>
         <div className="action-group">
-          <IconButton label="新建报价" onClick={onNew}>
-            <Plus size={15} />
-          </IconButton>
-          <IconButton label="项目库" onClick={onOpenProjects}>
+          <IconButton
+            label="项目文件夹（查看/切换项目与报价迭代）"
+            active
+            onClick={onOpenProjects}
+          >
             <FolderOpen size={15} />
           </IconButton>
-          <IconButton label="版本历史" onClick={onOpenHistory}>
+          <IconButton label="新建项目文件夹" onClick={onCreateProject}>
+            <FolderPlus size={15} />
+          </IconButton>
+          <IconButton
+            label="在当前项目迭代新报价"
+            onClick={onNewIteration}
+          >
+            <FilePlus2 size={15} />
+          </IconButton>
+          <IconButton label="当前报价快照" onClick={onOpenHistory}>
             <History size={15} />
           </IconButton>
-          <IconButton label="保存版本" onClick={onSaveVersion}>
+          <IconButton label="保存快照" onClick={onSaveVersion}>
             <Save size={15} />
           </IconButton>
         </div>
@@ -184,6 +214,12 @@ export function TopBar({
             <FileDown size={14} />
             导出 PDF
           </button>
+          <IconButton
+            label="锁定系统（需重新输入密码）"
+            onClick={onLock}
+          >
+            <Lock size={14} />
+          </IconButton>
         </div>
       </nav>
     </header>

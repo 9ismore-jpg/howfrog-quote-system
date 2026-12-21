@@ -10,6 +10,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: [
         'hf-favicon.svg',
+        'hf-favicon.png',
+        'hf-favicon-192.png',
         'brand/mark_lime.png',
         'brand/mark_droplets_lime.png',
         'brand/mark_droplets_white.png',
@@ -40,6 +42,12 @@ export default defineConfig({
             src: 'hf-favicon.svg',
             sizes: 'any',
             type: 'image/svg+xml',
+            purpose: 'any maskable',
+          },
+          {
+            src: 'hf-favicon-192.png',
+            sizes: '192x192',
+            type: 'image/png',
             purpose: 'any maskable',
           },
         ],

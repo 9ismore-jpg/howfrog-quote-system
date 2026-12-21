@@ -1,7 +1,34 @@
 export type QuoteMode = 'items' | 'quick' | 'precise'
 export type HeaderLogoStyle = 'droplets' | 'frog' | 'asterisk'
 export type HeaderLogoColor = 'lime' | 'white' | 'black'
+export type AsciiCardPresetId =
+  | 'frog'
+  | 'floppy'
+  | 'disc'
+  | 'horse'
+  | 'frame'
+  | 'custom'
+export type AsciiBannerMode = 'wave' | 'grid' | 'text' | 'custom' | 'hidden'
 export type MoneyBasis = 'tax-inclusive' | 'pre-tax'
+
+export interface QuotePhotoOverlay {
+  dataUrl: string
+  x: number
+  y: number
+  width: number
+  rotation?: number
+  caption: string
+  visible: boolean
+}
+
+export interface RetroAsciiConfig {
+  cardPreset: AsciiCardPresetId
+  customCardAscii: string
+  cardTitle: string
+  cardFooterLeft: string
+  bannerMode: AsciiBannerMode
+  bannerText: string
+}
 export type QuotePhase = 'early' | 'middle' | 'late'
 export type QuoteStatus = 'draft' | 'sent' | 'confirmed' | 'void'
 export type CompensationScope = 'category' | 'phase' | 'all'
@@ -59,15 +86,34 @@ export interface QuoteMetadata {
   notes: string
 }
 
+export interface ProjectFolder {
+  id: string
+  name: string
+  customerName: string
+  notes?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ProjectFolderSummary extends ProjectFolder {
+  quoteCount: number
+  latestTotalCents: number | null
+  latestQuoteUpdatedAt: string
+}
+
 export interface QuoteDocument {
   schemaVersion: 1
   id: string
+  folderId?: string
+  quoteTitle?: string
   mode: QuoteMode
   status: QuoteStatus
   templateId?: string
   headerLogoStyle?: HeaderLogoStyle
   headerLogoColor?: HeaderLogoColor
   showClientSign?: boolean
+  photoOverlay?: QuotePhotoOverlay
+  retroAscii?: RetroAsciiConfig
   metadata: QuoteMetadata
   totalCents: number
   moneyBasis: MoneyBasis
@@ -148,6 +194,8 @@ export interface QuoteVersion {
 
 export interface QuoteListRecord {
   id: string
+  folderId?: string
+  quoteTitle?: string
   projectName: string
   customerName: string
   quoteNumber: string

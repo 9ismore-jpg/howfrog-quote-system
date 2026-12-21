@@ -104,5 +104,39 @@ describe('JSON backup and R14 migration', () => {
     )
     expect(reparsed.backup.quotes[0].totalCents).toBe(8_800_000)
   })
+
+  it('preserves project folders and quote titles in backup round-trip', async () => {
+    const folder = {
+      id: 'project_roundtrip',
+      name: '阶跃 · 冬季战役',
+      customerName: '阶跃',
+      createdAt: '2026-12-21T01:00:00.000Z',
+      updatedAt: '2026-12-21T01:00:00.000Z',
+    }
+    await database.projects.put(folder)
+    const parsed = parseQuoteImport({
+      _v: '4.2',
+      total: 40000,
+      taxStr: '1',
+      proj: '阶跃 · 冬季战役',
+      qDate: '2026-12-21',
+      cats: [],
+    })
+    parsed.backup.quotes[0].folderId = folder.id
+    parsed.backup.quotes[0].quoteTitle = '一轮方案'
+    await database.quotes.put(parsed.backup.quotes[0])
+
+    const exported = await exportDatabaseBackup(database)
+    expect(exported.projects).toHaveLength(1)
+    expect(exported.projects?.[0].name).toBe('阶跃 · 冬季战役')
+
+    const serialized = serializeBackup(exported)
+    await importDatabaseBackup(serialized, { database, mode: 'replace' })
+    const restoredFolders = await database.projects.toArray()
+    const restoredQuotes = await database.quotes.toArray()
+    expect(restoredFolders).toHaveLength(1)
+    expect(restoredQuotes[0].folderId).toBe(folder.id)
+    expect(restoredQuotes[0].quoteTitle).toBe('一轮方案')
+  })
 })
 

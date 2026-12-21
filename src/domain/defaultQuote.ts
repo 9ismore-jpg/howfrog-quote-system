@@ -41,7 +41,73 @@ function category(
   }
 }
 
-export function createDefaultQuote(): QuoteDocument {
+export interface CreateDefaultQuoteOptions {
+  folderId?: string
+  quoteTitle?: string
+  projectName?: string
+  customerName?: string
+  quoteNumber?: string
+}
+
+export function deriveNextIterationNumber(
+  baseQuoteNumber: string,
+  siblingCount: number,
+): string {
+  const cleaned = baseQuoteNumber.trim()
+  if (!cleaned) {
+    const today = localDateString(new Date()).replaceAll('-', '')
+    return `HF-${today}-${String(siblingCount + 1).padStart(3, '0')}`
+  }
+  const suffixMatch = cleaned.match(/^(.*)-V(\d+)$/i)
+  if (suffixMatch) {
+    const prefix = suffixMatch[1]
+    const nextNum = Math.max(Number(suffixMatch[2]) + 1, siblingCount + 1)
+    return `${prefix}-V${nextNum}`
+  }
+  return `${cleaned}-V${siblingCount + 1}`
+}
+
+export function createIteratedQuote(
+  source: QuoteDocument,
+  options: {
+    folderId: string
+    quoteTitle: string
+    siblingCount: number
+  },
+): QuoteDocument {
+  const cloned = structuredClone(source)
+  const now = new Date()
+  const timestamp = now.toISOString()
+  const quoteDate = localDateString(now)
+  const validUntil = addWorkdays(quoteDate, 3)
+
+  return {
+    ...cloned,
+    id: createId('quote'),
+    folderId: options.folderId,
+    quoteTitle: options.quoteTitle.trim() || `V${options.siblingCount + 1} 报价单`,
+    status: 'draft',
+    metadata: {
+      ...cloned.metadata,
+      quoteNumber: deriveNextIterationNumber(
+        cloned.metadata.quoteNumber,
+        options.siblingCount,
+      ),
+      quoteDate,
+      validUntil,
+      validLabel:
+        cloned.metadata.validLabel && !cloned.metadata.validLabel.includes('3 个工作日')
+          ? cloned.metadata.validLabel
+          : `3 个工作日（至 ${validUntil}）`,
+    },
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  }
+}
+
+export function createDefaultQuote(
+  options: CreateDefaultQuoteOptions = {},
+): QuoteDocument {
   const now = new Date()
   const quoteDate = localDateString(now)
   const validUntil = addWorkdays(quoteDate, 3)
@@ -50,6 +116,8 @@ export function createDefaultQuote(): QuoteDocument {
   return {
     schemaVersion: 1,
     id: createId('quote'),
+    ...(options.folderId ? { folderId: options.folderId } : {}),
+    quoteTitle: options.quoteTitle?.trim() || '初版报价',
     mode: 'items',
     status: 'draft',
     templateId: 'v2-a-light',
@@ -57,10 +125,11 @@ export function createDefaultQuote(): QuoteDocument {
     headerLogoColor: DEFAULT_HEADER_LOGO_COLOR,
     showClientSign: true,
     metadata: {
-      projectName: '动态影像与视觉海报制作',
-      customerName: '待填写客户名称',
+      projectName: options.projectName ?? '动态影像与视觉海报制作',
+      customerName: options.customerName ?? '待填写客户名称',
       issuerName: DEFAULT_ISSUER_NAME,
-      quoteNumber: `HF-${quoteDate.replaceAll('-', '')}-001`,
+      quoteNumber:
+        options.quoteNumber ?? `HF-${quoteDate.replaceAll('-', '')}-001`,
       quoteDate,
       validUntil,
       validLabel: `3 个工作日（至 ${validUntil}）`,

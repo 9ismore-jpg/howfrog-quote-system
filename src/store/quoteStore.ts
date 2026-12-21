@@ -1,5 +1,8 @@
 import { create } from 'zustand'
-import { createDefaultQuote } from '../domain/defaultQuote'
+import {
+  createDefaultQuote,
+  type CreateDefaultQuoteOptions,
+} from '../domain/defaultQuote'
 import {
   computeLineItemsSummary,
   createDefaultLineItems,
@@ -13,6 +16,11 @@ import {
   coerceLogoColorForTheme,
 } from '../templates/brandLogos'
 import { getTemplateById } from '../templates/registry'
+import {
+  DEFAULT_PHOTO_OVERLAY,
+  resolvePhotoOverlay,
+  resolveRetroAsciiConfig,
+} from '../templates/v3/asciiPresets'
 import type {
   HeaderLogoColor,
   HeaderLogoStyle,
@@ -22,7 +30,9 @@ import type {
   QuoteDocument,
   QuoteItem,
   QuotePhase,
+  QuotePhotoOverlay,
   QuoteTerm,
+  RetroAsciiConfig,
 } from '../domain/types'
 import { createId } from '../lib/id'
 
@@ -35,11 +45,17 @@ interface QuoteStore {
   saveState: SaveState
   lastSavedAt: string | null
   setQuote: (quote: QuoteDocument) => void
-  replaceWithNewQuote: () => void
+  replaceWithNewQuote: (options?: CreateDefaultQuoteOptions) => QuoteDocument
   updateQuote: (updater: (quote: QuoteDocument) => QuoteDocument) => void
   setTemplateId: (templateId: string) => { autoAdjustedColor?: HeaderLogoColor }
   setHeaderLogoStyle: (style: HeaderLogoStyle) => void
   setHeaderLogoColor: (color: HeaderLogoColor) => void
+  updatePhotoOverlay: (
+    patch: Partial<QuotePhotoOverlay>,
+    options?: { recordHistory?: boolean },
+  ) => void
+  resetPhotoOverlayLayout: () => void
+  updateRetroAscii: (patch: Partial<RetroAsciiConfig>) => void
   setPhaseWeight: (phase: QuotePhase, basisPoints: number) => void
   addCategory: () => void
   updateCategory: (categoryId: string, patch: Partial<QuoteCategory>) => void
@@ -82,6 +98,7 @@ function hydrateQuoteDefaults(quote: QuoteDocument): QuoteDocument {
   ).color
   return {
     ...cloned,
+    quoteTitle: cloned.quoteTitle?.trim() || '初版报价',
     templateId: cloned.templateId ?? 'v2-a-light',
     headerLogoStyle: cloned.headerLogoStyle ?? DEFAULT_HEADER_LOGO_STYLE,
     headerLogoColor: safeColor ?? DEFAULT_HEADER_LOGO_COLOR,
@@ -167,14 +184,17 @@ export const useQuoteStore = create<QuoteStore>((set) => ({
       lastSavedAt: new Date().toISOString(),
     }),
 
-  replaceWithNewQuote: () =>
+  replaceWithNewQuote: (options) => {
+    const fresh = createDefaultQuote(options)
     set((state) => ({
-      quote: createDefaultQuote(),
+      quote: fresh,
       past: [...state.past, cloneQuote(state.quote)].slice(-HISTORY_LIMIT),
       future: [],
       saveState: 'idle',
       lastSavedAt: null,
-    })),
+    }))
+    return fresh
+  },
 
   updateQuote: (updater) =>
     set((state) => ({
@@ -227,6 +247,58 @@ export const useQuoteStore = create<QuoteStore>((set) => ({
         quote: withSyncedTotals({
           ...state.quote,
           headerLogoColor: coerced.color,
+        }),
+        saveState: 'idle',
+      }
+    }),
+
+  updatePhotoOverlay: (patch, options = {}) =>
+    set((state) => {
+      const current = resolvePhotoOverlay(state.quote.photoOverlay)
+      const next = resolvePhotoOverlay({ ...current, ...patch })
+      return {
+        quote: withSyncedTotals({
+          ...state.quote,
+          photoOverlay: next,
+        }),
+        ...(options.recordHistory
+          ? {
+              past: [...state.past, cloneQuote(state.quote)].slice(
+                -HISTORY_LIMIT,
+              ),
+              future: [],
+            }
+          : {}),
+        saveState: 'idle',
+      }
+    }),
+
+  resetPhotoOverlayLayout: () =>
+    set((state) => {
+      const current = resolvePhotoOverlay(state.quote.photoOverlay)
+      return {
+        quote: withSyncedTotals({
+          ...state.quote,
+          photoOverlay: {
+            ...current,
+            x: DEFAULT_PHOTO_OVERLAY.x,
+            y: DEFAULT_PHOTO_OVERLAY.y,
+            width: DEFAULT_PHOTO_OVERLAY.width,
+            rotation: 0,
+            visible: true,
+          },
+        }),
+        saveState: 'idle',
+      }
+    }),
+
+  updateRetroAscii: (patch) =>
+    set((state) => {
+      const current = resolveRetroAsciiConfig(state.quote.retroAscii)
+      return {
+        quote: withSyncedTotals({
+          ...state.quote,
+          retroAscii: resolveRetroAsciiConfig({ ...current, ...patch }),
         }),
         saveState: 'idle',
       }

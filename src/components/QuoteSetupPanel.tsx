@@ -1,3 +1,4 @@
+import { FolderOpen } from 'lucide-react'
 import { addWorkdays } from '../domain/lineItems'
 import type {
   MoneyBasis,
@@ -24,18 +25,24 @@ const statusLabels: Record<QuoteStatus, string> = {
 
 export function QuoteSetupPanel({
   quote,
+  folderName,
+  folderQuoteCount,
   preTaxCents,
   taxCents,
   inclusiveCents,
   issueCount,
+  onOpenProjects,
   onUpdate,
   onPhaseWeight,
 }: {
   quote: QuoteDocument
+  folderName?: string
+  folderQuoteCount?: number
   preTaxCents: number
   taxCents: number
   inclusiveCents: number
   issueCount: number
+  onOpenProjects?: () => void
   onUpdate: (updater: (quote: QuoteDocument) => QuoteDocument) => void
   onPhaseWeight: (phase: QuotePhase, basisPoints: number) => void
 }) {
@@ -110,7 +117,41 @@ export function QuoteSetupPanel({
           </select>
         </div>
 
+        <div className="folder-context-strip">
+          <div className="folder-context-info">
+            <FolderOpen size={13} />
+            <span>
+              所属项目：<strong>{folderName || '默认项目'}</strong>
+              {typeof folderQuoteCount === 'number' && (
+                <em>（共 {folderQuoteCount} 份报价）</em>
+              )}
+            </span>
+          </div>
+          {onOpenProjects && (
+            <button
+              type="button"
+              className="folder-switch-link"
+              onClick={onOpenProjects}
+            >
+              切换 / 迭代
+            </button>
+          )}
+        </div>
+
         <div className="form-grid">
+          <label className="field field-wide">
+            <span>报价单命名（项目内版本区分，不打印在正文中）</span>
+            <input
+              value={quote.quoteTitle ?? ''}
+              placeholder="如：初版报价 / 二轮加项版 / 最终确认版"
+              onChange={(event) =>
+                onUpdate((current) => ({
+                  ...current,
+                  quoteTitle: event.target.value,
+                }))
+              }
+            />
+          </label>
           <label className="field field-wide">
             <span>项目名称</span>
             <input
