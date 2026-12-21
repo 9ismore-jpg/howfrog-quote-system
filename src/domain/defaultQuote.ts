@@ -1,5 +1,10 @@
-import { addDays, localDateString } from '../lib/date'
+import { localDateString } from '../lib/date'
 import { createId } from '../lib/id'
+import {
+  addWorkdays,
+  createDefaultLineItems,
+  createDefaultTerms,
+} from './lineItems'
 import type { QuoteCategory, QuoteDocument, QuoteItem, QuotePhase } from './types'
 
 function item(name: string, weight: number): QuoteItem {
@@ -34,25 +39,29 @@ function category(
 export function createDefaultQuote(): QuoteDocument {
   const now = new Date()
   const quoteDate = localDateString(now)
+  const validUntil = addWorkdays(quoteDate, 3)
   const timestamp = now.toISOString()
 
   return {
     schemaVersion: 1,
     id: createId('quote'),
-    mode: 'quick',
+    mode: 'items',
     status: 'draft',
+    templateId: 'v2-a-light',
+    showClientSign: true,
     metadata: {
-      projectName: '',
-      customerName: '',
+      projectName: '动态影像与视觉海报制作',
+      customerName: '待填写客户名称',
       quoteNumber: `HF-${quoteDate.replaceAll('-', '')}-001`,
       quoteDate,
-      validUntil: addDays(quoteDate, 30),
+      validUntil,
+      validLabel: `3 个工作日（至 ${validUntil}）`,
       currency: 'CNY',
       notes: '',
     },
-    totalCents: 10_000_000,
+    totalCents: 4_000_000,
     moneyBasis: 'tax-inclusive',
-    taxRateBps: 600,
+    taxRateBps: 100,
     phaseWeights: {
       early: 1800,
       middle: 5700,
@@ -61,6 +70,8 @@ export function createDefaultQuote(): QuoteDocument {
     creativeBias: 0,
     compensationScope: 'all',
     roundingUnitYuan: 1,
+    lineItems: createDefaultLineItems(),
+    terms: createDefaultTerms(),
     categories: [
       category('前期策划方案', 'early', 100, 0.9, [
         item('需求分析与沟通', 25),

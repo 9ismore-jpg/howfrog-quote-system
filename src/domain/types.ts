@@ -1,4 +1,4 @@
-export type QuoteMode = 'quick' | 'precise'
+export type QuoteMode = 'items' | 'quick' | 'precise'
 export type MoneyBasis = 'tax-inclusive' | 'pre-tax'
 export type QuotePhase = 'early' | 'middle' | 'late'
 export type QuoteStatus = 'draft' | 'sent' | 'confirmed' | 'void'
@@ -30,12 +30,28 @@ export interface QuoteCategory {
   items: QuoteItem[]
 }
 
+export interface LineQuoteItem {
+  id: string
+  titleZh: string
+  titleEn: string
+  qty: number
+  unit: string
+  unitPriceCents: number
+}
+
+export interface QuoteTerm {
+  id: string
+  title: string
+  body: string
+}
+
 export interface QuoteMetadata {
   projectName: string
   customerName: string
   quoteNumber: string
   quoteDate: string
   validUntil: string
+  validLabel?: string
   currency: 'CNY'
   notes: string
 }
@@ -45,6 +61,8 @@ export interface QuoteDocument {
   id: string
   mode: QuoteMode
   status: QuoteStatus
+  templateId?: string
+  showClientSign?: boolean
   metadata: QuoteMetadata
   totalCents: number
   moneyBasis: MoneyBasis
@@ -54,6 +72,8 @@ export interface QuoteDocument {
   compensationScope: CompensationScope
   roundingUnitYuan: RoundingUnitYuan
   categories: QuoteCategory[]
+  lineItems?: LineQuoteItem[]
+  terms?: QuoteTerm[]
   createdAt: string
   updatedAt: string
 }
@@ -85,6 +105,7 @@ export interface AllocationIssue {
     | 'LOCKED_SUM_MISMATCH'
     | 'ITEM_LOCKS_EXCEED_CATEGORY'
     | 'INVALID_WEIGHT'
+    | 'NO_LINE_ITEM'
   message: string
   categoryId?: string
 }
@@ -94,6 +115,18 @@ export interface QuoteAllocation {
   preTaxTotalCents: number
   taxTotalCents: number
   categories: AllocatedCategory[]
+  issues: AllocationIssue[]
+}
+
+export interface ComputedLineRow extends LineQuoteItem {
+  amountCents: number
+}
+
+export interface LineItemsSummary {
+  rows: ComputedLineRow[]
+  preTaxTotalCents: number
+  taxTotalCents: number
+  inclusiveTotalCents: number
   issues: AllocationIssue[]
 }
 

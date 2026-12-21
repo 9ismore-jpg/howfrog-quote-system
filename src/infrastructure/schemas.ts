@@ -20,17 +20,35 @@ const quoteCategorySchema = z.object({
   items: z.array(quoteItemSchema),
 })
 
+const lineQuoteItemSchema = z.object({
+  id: z.string().min(1),
+  titleZh: z.string(),
+  titleEn: z.string(),
+  qty: z.number().finite().nonnegative(),
+  unit: z.string(),
+  unitPriceCents: z.number().int().nonnegative(),
+})
+
+const quoteTermSchema = z.object({
+  id: z.string().min(1),
+  title: z.string(),
+  body: z.string(),
+})
+
 export const quoteDocumentSchema: z.ZodType<QuoteDocument> = z.object({
   schemaVersion: z.literal(1),
   id: z.string().min(1),
-  mode: z.enum(['quick', 'precise']),
+  mode: z.enum(['items', 'quick', 'precise']),
   status: z.enum(['draft', 'sent', 'confirmed', 'void']),
+  templateId: z.string().min(1).optional(),
+  showClientSign: z.boolean().optional(),
   metadata: z.object({
     projectName: z.string(),
     customerName: z.string(),
     quoteNumber: z.string(),
     quoteDate: z.string(),
     validUntil: z.string(),
+    validLabel: z.string().optional(),
     currency: z.literal('CNY'),
     notes: z.string(),
   }),
@@ -52,6 +70,8 @@ export const quoteDocumentSchema: z.ZodType<QuoteDocument> = z.object({
     z.literal(1000),
   ]),
   categories: z.array(quoteCategorySchema),
+  lineItems: z.array(lineQuoteItemSchema).optional(),
+  terms: z.array(quoteTermSchema).optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 })
@@ -66,4 +86,3 @@ export const quoteVersionSchema: z.ZodType<QuoteVersion> = z.object({
   snapshot: quoteDocumentSchema,
   createdAt: z.string(),
 })
-

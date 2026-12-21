@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CategoryEditor } from './components/CategoryEditor'
 import { HistoryPanel } from './components/HistoryPanel'
+import { LineItemsEditor } from './components/LineItemsEditor'
 import { ProjectPanel } from './components/ProjectPanel'
+import { QuoteA4Preview } from './components/QuoteA4Preview'
 import { QuoteSetupPanel } from './components/QuoteSetupPanel'
 import { QuoteTable } from './components/QuoteTable'
+import { TermsEditor } from './components/TermsEditor'
 import { TopBar } from './components/TopBar'
 import { allocateQuote } from './domain/engine'
-import type {
-  QuoteListRecord,
-  QuoteStatus,
-  QuoteVersion,
-} from './domain/types'
+import {
+  computeLineItemsSummary,
+  createDefaultLineItems,
+  createDefaultTerms,
+} from './domain/lineItems'
+import type { QuoteListRecord, QuoteVersion } from './domain/types'
 import { downloadQuoteCsv } from './features/export/csv'
 import { downloadQuoteJsonBackup } from './features/export/json'
 import {
@@ -18,15 +22,9 @@ import {
   importDatabaseBackup,
   parseQuoteImport,
 } from './infrastructure'
-import { formatCurrency } from './lib/format'
 import { useQuoteStore } from './store/quoteStore'
-
-const statusLabels: Record<QuoteStatus, string> = {
-  draft: '草稿',
-  sent: '已发送',
-  confirmed: '已确认',
-  void: '已作废',
-}
+import { DEFAULT_TEMPLATE_ID, getTemplateById } from './templates/registry'
+import { buildQuoteRenderModel } from './templates/types'
 
 function App() {
   const repository = useMemo(() => createQuoteRepository(), [])
@@ -36,9 +34,10 @@ function App() {
   const [projectsOpen, setProjectsOpen] = useState(false)
   const [versions, setVersions] = useState<QuoteVersion[]>([])
   const [records, setRecords] = useState<QuoteListRecord[]>([])
-  const [toast, setToast] = useState<{ message: string; error?: boolean } | null>(
-    null,
-  )
+  const [toast, setToast] = useState<{
+    message: string
+    error?: boolean
+  } | null>(null)
 
   const {
     quote,
@@ -49,6 +48,7 @@ function App() {
     setQuote,
     replaceWithNewQuote,
     updateQuote,
+    setTemplateId,
     setPhaseWeight,
     addCategory,
     updateCategory,
@@ -58,13 +58,32 @@ function App() {
     updateItem,
     removeItem,
     moveItem,
+    addLineItem,
+    updateLineItem,
+    removeLineItem,
+    moveLineItem,
+    reverseSolveLineItems,
+    addTerm,
+    updateTerm,
+    removeTerm,
+    resetTerms,
     undo,
     redo,
     setSaveState,
   } = useQuoteStore()
 
   const allocation = useMemo(() => allocateQuote(quote), [quote])
-  const canExport = allocation.issues.length === 0
+  const lineSummary = useMemo(() => computeLineItemsSummary(quote), [quote])
+
+  const activeIssues =
+    quote.mode === 'items' ? lineSummary.issues : allocation.issues
+  const canExport = activeIssues.length === 0
+  const activeTemplateId = quote.templateId ?? DEFAULT_TEMPLATE_ID
+
+  const renderModel = useMemo(
+    () => buildQuoteRenderModel(quote, allocation, lineSummary),
+    [quote, allocation, lineSummary],
+  )
 
   const notify = useCallback((message: string, error = false) => {
     setToast({ message, error })
@@ -96,7 +115,10 @@ function App() {
         }
         await refreshRecords()
       } catch (error) {
-        notify(error instanceof Error ? error.message : '无法读取本地报价。', true)
+        notify(
+          error instanceof Error ? error.message : '无法读取本地报价。',
+          true,
+        )
       } finally {
         if (active) setHydrated(true)
       }
@@ -105,7 +127,6 @@ function App() {
     return () => {
       active = false
     }
-    // The first quote is only the fallback used when the database is empty.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notify, refreshRecords, repository, setQuote, setSaveState])
 
@@ -119,7 +140,10 @@ function App() {
         await refreshRecords()
       } catch (error) {
         setSaveState('error')
-        notify(error instanceof Error ? error.message : '自动保存失败。', true)
+        notify(
+          error instanceof Error ? error.message : '自动保存失败。',
+          true,
+        )
       }
     }, 600)
     return () => window.clearTimeout(timer)
@@ -137,6 +161,20 @@ function App() {
     const timer = window.setTimeout(() => setToast(null), 3200)
     return () => window.clearTimeout(timer)
   }, [toast])
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey)) return
+      if (event.key.toLowerCase() !== 'z') return
+      const tag = (event.target as HTMLElement | null)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return
+      event.preventDefault()
+      if (event.shiftKey) redo()
+      else undo()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [redo, undo])
 
   const createFixedVersion = async (
     label: string,
@@ -217,9 +255,13 @@ function App() {
   }
 
   const recordExport = async (format: 'CSV' | 'PDF' | 'JSON') => {
+    const tpl = getTemplateById(activeTemplateId)
     await repository.createVersion(quote, {
       label: `${format} 导出`,
-      note: `导出 ${format} 文件时自动固定`,
+      note:
+        format === 'PDF'
+          ? `导出 PDF（${tpl.label}）时自动固定`
+          : `导出 ${format} 文件时自动固定`,
       source: 'export',
     })
     const nextVersions = await repository.listVersions(quote.id)
@@ -253,21 +295,18 @@ function App() {
   const exportPdf = async () => {
     if (!canExport) return
     try {
-      const fontUrl = new URL(
-        `${import.meta.env.BASE_URL}fonts/NotoSansSC-VF.ttf`,
-        window.location.origin,
-      ).href
-      const { downloadQuotePdf } = await import('./features/export/pdf')
-      await downloadQuotePdf(quote, allocation, {
-        brandName: '好蛙',
-        font: {
-          family: 'Noto Sans SC',
-          regularUrl: fontUrl,
-          boldUrl: fontUrl,
-        },
-      })
       await recordExport('PDF')
-      notify('PDF 已导出。')
+      const previousTitle = document.title
+      const safeProject = (quote.metadata.projectName || '报价单').replace(
+        /[\\/:*?"<>|]/g,
+        '_',
+      )
+      document.title = `HOWFROG_${safeProject}_${quote.metadata.quoteNumber}_${quote.metadata.quoteDate}`
+      window.print()
+      window.setTimeout(() => {
+        document.title = previousTitle
+      }, 600)
+      notify('已调起 A4 PDF 导出（深色版请勾选「背景图形」）。')
     } catch (error) {
       notify(error instanceof Error ? error.message : 'PDF 导出失败。', true)
     }
@@ -276,7 +315,7 @@ function App() {
   if (!hydrated) {
     return (
       <main className="loading-screen">
-        <div className="brand-mark">HF</div>
+        <div className="brand-mark-fallback">HOWFROG</div>
         <span>正在读取本地报价</span>
       </main>
     )
@@ -287,11 +326,13 @@ function App() {
       <TopBar
         projectName={quote.metadata.projectName}
         quoteNumber={quote.metadata.quoteNumber}
+        templateId={activeTemplateId}
         saveState={saveState}
         lastSavedAt={lastSavedAt}
         canUndo={past.length > 0}
         canRedo={future.length > 0}
         importRef={importRef}
+        onSelectTemplate={setTemplateId}
         onUndo={undo}
         onRedo={redo}
         onNew={() => {
@@ -309,88 +350,68 @@ function App() {
         exportDisabled={!canExport}
       />
 
-      <main className="workspace">
-        <QuoteSetupPanel
-          quote={quote}
-          preTaxCents={allocation.preTaxTotalCents}
-          taxCents={allocation.taxTotalCents}
-          onUpdate={updateQuote}
-          onPhaseWeight={setPhaseWeight}
-        />
-
-        <div className="workspace-main">
-          <section className="workspace-summary">
-            <div className="summary-title">
-              <h1>{quote.metadata.projectName || '未命名报价项目'}</h1>
-              <span>{quote.metadata.customerName || '未填写客户'}</span>
-            </div>
-            <label className="summary-status">
-              <span>状态</span>
-              <select
-                value={quote.status}
-                onChange={(event) =>
-                  updateQuote((current) => ({
-                    ...current,
-                    status: event.target.value as QuoteStatus,
-                  }))
-                }
-              >
-                {(Object.keys(statusLabels) as QuoteStatus[]).map((status) => (
-                  <option value={status} key={status}>
-                    {statusLabels[status]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="summary-metric">
-              <span>不含税</span>
-              <strong>{formatCurrency(allocation.preTaxTotalCents)}</strong>
-            </div>
-            <div className="summary-metric">
-              <span>税额</span>
-              <strong>{formatCurrency(allocation.taxTotalCents)}</strong>
-            </div>
-            <div className="summary-metric is-total">
-              <span>含税总价</span>
-              <strong>{formatCurrency(allocation.inclusiveTotalCents)}</strong>
-            </div>
-          </section>
-
-          <CategoryEditor
+      <main className="workspace-split">
+        <aside className="editor-column">
+          <QuoteSetupPanel
             quote={quote}
-            allocation={allocation}
-            onAddCategory={addCategory}
-            onUpdateCategory={updateCategory}
-            onRemoveCategory={removeCategory}
-            onMoveCategory={moveCategory}
-            onAddItem={addItem}
-            onUpdateItem={updateItem}
-            onRemoveItem={removeItem}
-            onMoveItem={moveItem}
+            preTaxCents={renderModel.preTaxTotalCents}
+            taxCents={renderModel.taxTotalCents}
+            inclusiveCents={renderModel.inclusiveTotalCents}
+            issueCount={activeIssues.length}
+            onUpdate={updateQuote}
+            onPhaseWeight={setPhaseWeight}
           />
 
-          <QuoteTable quote={quote} allocation={allocation} />
-
-          <section className="notes-editor">
-            <label className="field">
-              <span>报价备注</span>
-              <textarea
-                rows={4}
-                value={quote.metadata.notes}
-                placeholder="付款方式、交付范围、修改次数等"
-                onChange={(event) =>
-                  updateQuote((current) => ({
-                    ...current,
-                    metadata: {
-                      ...current.metadata,
-                      notes: event.target.value,
-                    },
-                  }))
-                }
+          {quote.mode === 'items' ? (
+            <LineItemsEditor
+              items={quote.lineItems ?? createDefaultLineItems()}
+              summary={lineSummary}
+              onAdd={addLineItem}
+              onUpdate={updateLineItem}
+              onRemove={removeLineItem}
+              onMove={moveLineItem}
+              onReverseSolve={(targetCents) => {
+                reverseSolveLineItems(targetCents)
+                notify(
+                  `已按含税总价 ¥${(targetCents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })} 反算单价`,
+                )
+              }}
+            />
+          ) : (
+            <>
+              <CategoryEditor
+                quote={quote}
+                allocation={allocation}
+                onAddCategory={addCategory}
+                onUpdateCategory={updateCategory}
+                onRemoveCategory={removeCategory}
+                onMoveCategory={moveCategory}
+                onAddItem={addItem}
+                onUpdateItem={updateItem}
+                onRemoveItem={removeItem}
+                onMoveItem={moveItem}
               />
-            </label>
-          </section>
-        </div>
+              <QuoteTable quote={quote} allocation={allocation} />
+            </>
+          )}
+
+          <TermsEditor
+            terms={quote.terms ?? createDefaultTerms()}
+            showClientSign={quote.showClientSign ?? true}
+            onAddTerm={addTerm}
+            onUpdateTerm={updateTerm}
+            onRemoveTerm={removeTerm}
+            onResetTerms={() => {
+              resetTerms()
+              notify('已恢复 HOWFROG 默认 5 条声明')
+            }}
+            onToggleClientSign={(showClientSign) =>
+              updateQuote((current) => ({ ...current, showClientSign }))
+            }
+          />
+        </aside>
+
+        <QuoteA4Preview templateId={activeTemplateId} model={renderModel} />
       </main>
 
       <HistoryPanel
@@ -409,8 +430,12 @@ function App() {
         onOpen={(quoteId) => void openQuote(quoteId)}
         onDelete={(quoteId) => void deleteLocalQuote(quoteId)}
       />
+
       {toast && (
-        <div className={`toast${toast.error ? ' is-error' : ''}`} role="status">
+        <div
+          className={`toast${toast.error ? ' is-error' : ''}`}
+          role="status"
+        >
           {toast.message}
         </div>
       )}

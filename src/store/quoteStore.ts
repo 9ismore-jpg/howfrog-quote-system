@@ -1,11 +1,19 @@
 import { create } from 'zustand'
 import { createDefaultQuote } from '../domain/defaultQuote'
+import {
+  computeLineItemsSummary,
+  createDefaultLineItems,
+  createDefaultTerms,
+  reverseSolveLineItemPrices,
+} from '../domain/lineItems'
 import type {
+  LineQuoteItem,
   PhaseWeights,
   QuoteCategory,
   QuoteDocument,
   QuoteItem,
   QuotePhase,
+  QuoteTerm,
 } from '../domain/types'
 import { createId } from '../lib/id'
 
@@ -20,6 +28,7 @@ interface QuoteStore {
   setQuote: (quote: QuoteDocument) => void
   replaceWithNewQuote: () => void
   updateQuote: (updater: (quote: QuoteDocument) => QuoteDocument) => void
+  setTemplateId: (templateId: string) => void
   setPhaseWeight: (phase: QuotePhase, basisPoints: number) => void
   addCategory: () => void
   updateCategory: (categoryId: string, patch: Partial<QuoteCategory>) => void
@@ -33,6 +42,15 @@ interface QuoteStore {
   ) => void
   removeItem: (categoryId: string, itemId: string) => void
   moveItem: (categoryId: string, itemId: string, direction: -1 | 1) => void
+  addLineItem: () => void
+  updateLineItem: (itemId: string, patch: Partial<LineQuoteItem>) => void
+  removeLineItem: (itemId: string) => void
+  moveLineItem: (itemId: string, direction: -1 | 1) => void
+  reverseSolveLineItems: (targetInclusiveCents: number) => void
+  addTerm: () => void
+  updateTerm: (termId: string, patch: Partial<QuoteTerm>) => void
+  removeTerm: (termId: string) => void
+  resetTerms: () => void
   undo: () => void
   redo: () => void
   setSaveState: (saveState: SaveState, savedAt?: string) => void
@@ -44,11 +62,30 @@ function cloneQuote(quote: QuoteDocument): QuoteDocument {
   return structuredClone(quote)
 }
 
-function withUpdatedAt(quote: QuoteDocument): QuoteDocument {
+function hydrateQuoteDefaults(quote: QuoteDocument): QuoteDocument {
+  const cloned = cloneQuote(quote)
   return {
+    ...cloned,
+    templateId: cloned.templateId ?? 'v2-a-light',
+    showClientSign: cloned.showClientSign ?? true,
+    lineItems:
+      cloned.lineItems && cloned.lineItems.length > 0
+        ? cloned.lineItems
+        : createDefaultLineItems(),
+    terms: cloned.terms ?? createDefaultTerms(),
+  }
+}
+
+function withSyncedTotals(quote: QuoteDocument): QuoteDocument {
+  const updated: QuoteDocument = {
     ...quote,
     updatedAt: new Date().toISOString(),
   }
+  if (updated.mode === 'items') {
+    const summary = computeLineItemsSummary(updated)
+    updated.totalCents = summary.inclusiveTotalCents
+  }
+  return updated
 }
 
 function rebalancePhaseWeights(
@@ -101,7 +138,7 @@ export const useQuoteStore = create<QuoteStore>((set) => ({
 
   setQuote: (quote) =>
     set({
-      quote: cloneQuote(quote),
+      quote: hydrateQuoteDefaults(quote),
       past: [],
       future: [],
       saveState: 'saved',
@@ -119,15 +156,24 @@ export const useQuoteStore = create<QuoteStore>((set) => ({
 
   updateQuote: (updater) =>
     set((state) => ({
-      quote: withUpdatedAt(updater(cloneQuote(state.quote))),
+      quote: withSyncedTotals(updater(cloneQuote(state.quote))),
       past: [...state.past, cloneQuote(state.quote)].slice(-HISTORY_LIMIT),
       future: [],
       saveState: 'idle',
     })),
 
+  setTemplateId: (templateId) =>
+    set((state) => ({
+      quote: withSyncedTotals({
+        ...state.quote,
+        templateId,
+      }),
+      saveState: 'idle',
+    })),
+
   setPhaseWeight: (phase, basisPoints) =>
     set((state) => ({
-      quote: withUpdatedAt({
+      quote: withSyncedTotals({
         ...state.quote,
         phaseWeights: rebalancePhaseWeights(
           state.quote.phaseWeights,
@@ -161,7 +207,7 @@ export const useQuoteStore = create<QuoteStore>((set) => ({
         ],
       }
       return {
-        quote: withUpdatedAt({
+        quote: withSyncedTotals({
           ...state.quote,
           categories: [...state.quote.categories, category],
         }),
@@ -173,7 +219,7 @@ export const useQuoteStore = create<QuoteStore>((set) => ({
 
   updateCategory: (categoryId, patch) =>
     set((state) => ({
-      quote: withUpdatedAt({
+      quote: withSyncedTotals({
         ...state.quote,
         categories: state.quote.categories.map((category) =>
           category.id === categoryId ? { ...category, ...patch } : category,
@@ -186,7 +232,7 @@ export const useQuoteStore = create<QuoteStore>((set) => ({
 
   removeCategory: (categoryId) =>
     set((state) => ({
-      quote: withUpdatedAt({
+      quote: withSyncedTotals({
         ...state.quote,
         categories: state.quote.categories.filter(
           (category) => category.id !== categoryId,
@@ -199,7 +245,7 @@ export const useQuoteStore = create<QuoteStore>((set) => ({
 
   moveCategory: (categoryId, direction) =>
     set((state) => ({
-      quote: withUpdatedAt({
+      quote: withSyncedTotals({
         ...state.quote,
         categories: moveEntry(state.quote.categories, categoryId, direction),
       }),
@@ -210,7 +256,7 @@ export const useQuoteStore = create<QuoteStore>((set) => ({
 
   addItem: (categoryId) =>
     set((state) => ({
-      quote: withUpdatedAt({
+      quote: withSyncedTotals({
         ...state.quote,
         categories: state.quote.categories.map((category) =>
           category.id === categoryId
@@ -236,7 +282,7 @@ export const useQuoteStore = create<QuoteStore>((set) => ({
 
   updateItem: (categoryId, itemId, patch) =>
     set((state) => ({
-      quote: withUpdatedAt({
+      quote: withSyncedTotals({
         ...state.quote,
         categories: state.quote.categories.map((category) =>
           category.id === categoryId
@@ -256,7 +302,7 @@ export const useQuoteStore = create<QuoteStore>((set) => ({
 
   removeItem: (categoryId, itemId) =>
     set((state) => ({
-      quote: withUpdatedAt({
+      quote: withSyncedTotals({
         ...state.quote,
         categories: state.quote.categories.map((category) =>
           category.id === categoryId
@@ -274,7 +320,7 @@ export const useQuoteStore = create<QuoteStore>((set) => ({
 
   moveItem: (categoryId, itemId, direction) =>
     set((state) => ({
-      quote: withUpdatedAt({
+      quote: withSyncedTotals({
         ...state.quote,
         categories: state.quote.categories.map((category) =>
           category.id === categoryId
@@ -290,6 +336,149 @@ export const useQuoteStore = create<QuoteStore>((set) => ({
       saveState: 'idle',
     })),
 
+  addLineItem: () =>
+    set((state) => {
+      const current = state.quote.lineItems ?? []
+      const nextItem: LineQuoteItem = {
+        id: createId('line'),
+        titleZh: '新增制作类目',
+        titleEn: 'New Deliverable',
+        qty: 1,
+        unit: '个',
+        unitPriceCents: 500_000,
+      }
+      return {
+        quote: withSyncedTotals({
+          ...state.quote,
+          lineItems: [...current, nextItem],
+        }),
+        past: [...state.past, cloneQuote(state.quote)].slice(-HISTORY_LIMIT),
+        future: [],
+        saveState: 'idle',
+      }
+    }),
+
+  updateLineItem: (itemId, patch) =>
+    set((state) => {
+      const current = state.quote.lineItems ?? []
+      return {
+        quote: withSyncedTotals({
+          ...state.quote,
+          lineItems: current.map((item) =>
+            item.id === itemId ? { ...item, ...patch } : item,
+          ),
+        }),
+        past: [...state.past, cloneQuote(state.quote)].slice(-HISTORY_LIMIT),
+        future: [],
+        saveState: 'idle',
+      }
+    }),
+
+  removeLineItem: (itemId) =>
+    set((state) => {
+      const current = state.quote.lineItems ?? []
+      return {
+        quote: withSyncedTotals({
+          ...state.quote,
+          lineItems: current.filter((item) => item.id !== itemId),
+        }),
+        past: [...state.past, cloneQuote(state.quote)].slice(-HISTORY_LIMIT),
+        future: [],
+        saveState: 'idle',
+      }
+    }),
+
+  moveLineItem: (itemId, direction) =>
+    set((state) => {
+      const current = state.quote.lineItems ?? []
+      return {
+        quote: withSyncedTotals({
+          ...state.quote,
+          lineItems: moveEntry(current, itemId, direction),
+        }),
+        past: [...state.past, cloneQuote(state.quote)].slice(-HISTORY_LIMIT),
+        future: [],
+        saveState: 'idle',
+      }
+    }),
+
+  reverseSolveLineItems: (targetInclusiveCents) =>
+    set((state) => {
+      const current = state.quote.lineItems ?? []
+      const solved = reverseSolveLineItemPrices(
+        current,
+        targetInclusiveCents,
+        state.quote.taxRateBps,
+      )
+      return {
+        quote: withSyncedTotals({
+          ...state.quote,
+          lineItems: solved,
+        }),
+        past: [...state.past, cloneQuote(state.quote)].slice(-HISTORY_LIMIT),
+        future: [],
+        saveState: 'idle',
+      }
+    }),
+
+  addTerm: () =>
+    set((state) => {
+      const current = state.quote.terms ?? []
+      return {
+        quote: withSyncedTotals({
+          ...state.quote,
+          terms: [
+            ...current,
+            { id: createId('term'), title: '补充说明', body: '填写具体条款内容。' },
+          ],
+        }),
+        past: [...state.past, cloneQuote(state.quote)].slice(-HISTORY_LIMIT),
+        future: [],
+        saveState: 'idle',
+      }
+    }),
+
+  updateTerm: (termId, patch) =>
+    set((state) => {
+      const current = state.quote.terms ?? []
+      return {
+        quote: withSyncedTotals({
+          ...state.quote,
+          terms: current.map((term) =>
+            term.id === termId ? { ...term, ...patch } : term,
+          ),
+        }),
+        past: [...state.past, cloneQuote(state.quote)].slice(-HISTORY_LIMIT),
+        future: [],
+        saveState: 'idle',
+      }
+    }),
+
+  removeTerm: (termId) =>
+    set((state) => {
+      const current = state.quote.terms ?? []
+      return {
+        quote: withSyncedTotals({
+          ...state.quote,
+          terms: current.filter((term) => term.id !== termId),
+        }),
+        past: [...state.past, cloneQuote(state.quote)].slice(-HISTORY_LIMIT),
+        future: [],
+        saveState: 'idle',
+      }
+    }),
+
+  resetTerms: () =>
+    set((state) => ({
+      quote: withSyncedTotals({
+        ...state.quote,
+        terms: createDefaultTerms(),
+      }),
+      past: [...state.past, cloneQuote(state.quote)].slice(-HISTORY_LIMIT),
+      future: [],
+      saveState: 'idle',
+    })),
+
   undo: () =>
     set((state) => {
       const previous = state.past.at(-1)
@@ -297,7 +486,10 @@ export const useQuoteStore = create<QuoteStore>((set) => ({
       return {
         quote: cloneQuote(previous),
         past: state.past.slice(0, -1),
-        future: [cloneQuote(state.quote), ...state.future].slice(0, HISTORY_LIMIT),
+        future: [cloneQuote(state.quote), ...state.future].slice(
+          0,
+          HISTORY_LIMIT,
+        ),
         saveState: 'idle',
       }
     }),

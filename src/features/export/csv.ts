@@ -1,3 +1,4 @@
+import { computeLineItemsSummary } from '../../domain/lineItems'
 import type {
   QuoteAllocation,
   QuoteDocument,
@@ -80,6 +81,69 @@ export function createQuoteCsv(
 ): string {
   const locale = options.locale ?? 'zh-CN'
   const zh = locale === 'zh-CN'
+
+  if (quote.mode === 'items') {
+    const summary = computeLineItemsSummary(quote)
+    const rows: CsvCell[][] = [
+      [zh ? '报价编号' : 'Quote number', quote.metadata.quoteNumber],
+      [zh ? '项目名称' : 'Project', quote.metadata.projectName],
+      [zh ? '客户名称' : 'Customer', quote.metadata.customerName],
+      [zh ? '报价日期' : 'Quote date', quote.metadata.quoteDate],
+      [
+        zh ? '有效期' : 'Valid until',
+        quote.metadata.validLabel || quote.metadata.validUntil,
+      ],
+      [],
+      [
+        zh ? '序号' : 'No.',
+        zh ? '项目细则' : 'Item',
+        zh ? '英文副标' : 'Subtitle',
+        zh ? '数量' : 'Qty',
+        zh ? '单位' : 'Unit',
+        zh ? '未税单价(RMB)' : 'Unit price',
+        zh ? '未税小计(RMB)' : 'Subtotal',
+      ],
+    ]
+    summary.rows.forEach((row, index) => {
+      rows.push([
+        String(index + 1).padStart(2, '0'),
+        row.titleZh,
+        row.titleEn,
+        row.qty,
+        row.unit,
+        yuan(row.unitPriceCents),
+        yuan(row.amountCents),
+      ])
+    })
+    rows.push(
+      [],
+      ['', zh ? '未税小计' : 'Subtotal', '', '', '', '', yuan(summary.preTaxTotalCents)],
+      [
+        '',
+        zh
+          ? `增值税专票税费（${(quote.taxRateBps / 100).toFixed(2).replace(/\.00$/, '')}%）`
+          : `VAT (${(quote.taxRateBps / 100).toFixed(2)}%)`,
+        '',
+        '',
+        '',
+        '',
+        yuan(summary.taxTotalCents),
+      ],
+      ['', zh ? '含税总价（RMB）' : 'Grand total', '', '', '', '', yuan(summary.inclusiveTotalCents)],
+    )
+    if (quote.terms?.length) {
+      rows.push([])
+      quote.terms.forEach((term, index) => {
+        rows.push([
+          `${String(index + 1).padStart(2, '0')}.`,
+          term.title,
+          term.body,
+        ])
+      })
+    }
+    return serializeCsv(rows, options)
+  }
+
   const categoriesById = new Map(
     quote.categories.map((category) => [category.id, category]),
   )
