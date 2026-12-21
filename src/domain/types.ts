@@ -1,4 +1,6 @@
 export type QuoteMode = 'items' | 'quick' | 'precise'
+export type HeaderLogoStyle = 'droplets' | 'frog' | 'asterisk'
+export type HeaderLogoColor = 'lime' | 'white' | 'black'
 export type MoneyBasis = 'tax-inclusive' | 'pre-tax'
 export type QuotePhase = 'early' | 'middle' | 'late'
 export type QuoteStatus = 'draft' | 'sent' | 'confirmed' | 'void'
@@ -48,6 +50,7 @@ export interface QuoteTerm {
 export interface QuoteMetadata {
   projectName: string
   customerName: string
+  issuerName?: string
   quoteNumber: string
   quoteDate: string
   validUntil: string
@@ -62,6 +65,8 @@ export interface QuoteDocument {
   mode: QuoteMode
   status: QuoteStatus
   templateId?: string
+  headerLogoStyle?: HeaderLogoStyle
+  headerLogoColor?: HeaderLogoColor
   showClientSign?: boolean
   metadata: QuoteMetadata
   totalCents: number

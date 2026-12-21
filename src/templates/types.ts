@@ -1,11 +1,18 @@
 import type { ComponentType } from 'react'
 import type {
+  HeaderLogoColor,
+  HeaderLogoStyle,
   LineItemsSummary,
   QuoteAllocation,
   QuoteDocument,
   QuotePhase,
   QuoteTerm,
 } from '../domain/types'
+import {
+  DEFAULT_HEADER_LOGO_COLOR,
+  DEFAULT_HEADER_LOGO_STYLE,
+  DEFAULT_ISSUER_NAME,
+} from './brandLogos'
 
 export type TemplateThemeMode = 'light' | 'dark'
 
@@ -39,6 +46,9 @@ export interface QuoteRenderModel {
   validLabel: string
   clientName: string
   projectName: string
+  issuerName: string
+  headerLogoStyle: HeaderLogoStyle
+  headerLogoColor: HeaderLogoColor
   taxRatePercentText: string
   rows: RenderLineRow[]
   preTaxTotalCents: number
@@ -91,6 +101,9 @@ export function buildQuoteRenderModel(
   const validLabel =
     quote.metadata.validLabel?.trim() ||
     (quote.metadata.validUntil ? `至 ${quote.metadata.validUntil}` : '3 个工作日')
+  const issuerName = quote.metadata.issuerName ?? DEFAULT_ISSUER_NAME
+  const headerLogoStyle = quote.headerLogoStyle ?? DEFAULT_HEADER_LOGO_STYLE
+  const headerLogoColor = quote.headerLogoColor ?? DEFAULT_HEADER_LOGO_COLOR
 
   if (quote.mode === 'items') {
     const rows: RenderLineRow[] = lineSummary.rows.map((row, idx) => ({
@@ -111,6 +124,9 @@ export function buildQuoteRenderModel(
       validLabel,
       clientName: quote.metadata.customerName || '—',
       projectName: quote.metadata.projectName || '—',
+      issuerName,
+      headerLogoStyle,
+      headerLogoColor,
       taxRatePercentText,
       rows,
       preTaxTotalCents: lineSummary.preTaxTotalCents,
@@ -153,6 +169,9 @@ export function buildQuoteRenderModel(
     validLabel,
     clientName: quote.metadata.customerName || '—',
     projectName: quote.metadata.projectName || '—',
+    issuerName,
+    headerLogoStyle,
+    headerLogoColor,
     taxRatePercentText,
     rows,
     preTaxTotalCents: allocation.preTaxTotalCents,

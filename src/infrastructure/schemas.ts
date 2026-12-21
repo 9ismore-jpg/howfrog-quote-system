@@ -41,10 +41,13 @@ export const quoteDocumentSchema: z.ZodType<QuoteDocument> = z.object({
   mode: z.enum(['items', 'quick', 'precise']),
   status: z.enum(['draft', 'sent', 'confirmed', 'void']),
   templateId: z.string().min(1).optional(),
+  headerLogoStyle: z.enum(['droplets', 'frog', 'asterisk']).optional(),
+  headerLogoColor: z.enum(['lime', 'white', 'black']).optional(),
   showClientSign: z.boolean().optional(),
   metadata: z.object({
     projectName: z.string(),
     customerName: z.string(),
+    issuerName: z.string().optional(),
     quoteNumber: z.string(),
     quoteDate: z.string(),
     validUntil: z.string(),

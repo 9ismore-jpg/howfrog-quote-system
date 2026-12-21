@@ -1,3 +1,4 @@
+import { resolveHeaderLogoUrl } from '../brandLogos'
 import { formatMoneyCents, type QuoteTemplateProps } from '../types'
 
 export function LayoutBTerminal({ model, assets, theme }: QuoteTemplateProps) {
@@ -12,6 +13,12 @@ export function LayoutBTerminal({ model, assets, theme }: QuoteTemplateProps) {
   const totalColor = isDark ? '#B0FA00' : '#121210'
   const wmImg = isDark ? assets.wordmarkLime : assets.wordmarkDark
   const scImg = isDark ? assets.scriptWhite : assets.scriptDark
+  const headerMarkUrl = resolveHeaderLogoUrl(
+    model.headerLogoStyle,
+    model.headerLogoColor,
+    theme,
+    import.meta.env.BASE_URL,
+  )
 
   const isItems = model.mode === 'items'
   const rowGap = isItems ? (model.rows.length > 4 ? 12 : 22) : 14
@@ -43,20 +50,39 @@ export function LayoutBTerminal({ model, assets, theme }: QuoteTemplateProps) {
       />
 
       <div>
-        {/* Pure Logo Row */}
+        {/* Pure Logo Row (Fixed slot box guarantees zero layout shift) */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: 14,
-            marginBottom: 28,
+            gap: 12,
+            marginBottom: 26,
           }}
         >
-          <img
-            src={assets.markLime}
-            alt="HOWFROG"
-            style={{ height: 24, width: 'auto', display: 'block' }}
-          />
+          <div
+            data-testid="header-logo-slot"
+            style={{
+              width: 46,
+              height: 28,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <img
+              src={headerMarkUrl}
+              alt="HOWFROG"
+              style={{
+                maxWidth: '100%',
+                maxHeight: '100%',
+                width: 'auto',
+                height: 'auto',
+                display: 'block',
+                objectFit: 'contain',
+              }}
+            />
+          </div>
           <img
             src={wmImg}
             alt="HOWFROG"
@@ -535,7 +561,7 @@ export function LayoutBTerminal({ model, assets, theme }: QuoteTemplateProps) {
                 fontSize: 8.5,
                 color: fgMuted,
                 letterSpacing: '0.12em',
-                marginBottom: 6,
+                marginBottom: 4,
                 fontFamily: 'var(--hf-sans)',
               }}
             >
@@ -544,8 +570,28 @@ export function LayoutBTerminal({ model, assets, theme }: QuoteTemplateProps) {
             <img
               src={scImg}
               alt="Howfrog"
-              style={{ height: 26, width: 'auto', display: 'block' }}
+              style={{
+                height: 23,
+                width: 'auto',
+                display: 'block',
+                marginBottom: model.issuerName ? 5 : 0,
+              }}
             />
+            {model.issuerName ? (
+              <div
+                data-testid="issuer-company-name"
+                style={{
+                  fontSize: 8.2,
+                  fontWeight: 500,
+                  color: fgSub,
+                  letterSpacing: '0.02em',
+                  lineHeight: 1.35,
+                  fontFamily: 'var(--hf-sans)',
+                }}
+              >
+                {model.issuerName}
+              </div>
+            ) : null}
           </div>
         </div>
       </div>

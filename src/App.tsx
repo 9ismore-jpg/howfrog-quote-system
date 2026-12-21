@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { BrandLogoPicker } from './components/BrandLogoPicker'
 import { CategoryEditor } from './components/CategoryEditor'
 import { HistoryPanel } from './components/HistoryPanel'
 import { LineItemsEditor } from './components/LineItemsEditor'
@@ -49,6 +50,8 @@ function App() {
     replaceWithNewQuote,
     updateQuote,
     setTemplateId,
+    setHeaderLogoStyle,
+    setHeaderLogoColor,
     setPhaseWeight,
     addCategory,
     updateCategory,
@@ -79,6 +82,10 @@ function App() {
     quote.mode === 'items' ? lineSummary.issues : allocation.issues
   const canExport = activeIssues.length === 0
   const activeTemplateId = quote.templateId ?? DEFAULT_TEMPLATE_ID
+  const activeTemplate = useMemo(
+    () => getTemplateById(activeTemplateId),
+    [activeTemplateId],
+  )
 
   const renderModel = useMemo(
     () => buildQuoteRenderModel(quote, allocation, lineSummary),
@@ -312,6 +319,15 @@ function App() {
     }
   }
 
+  const handleSelectTemplate = (nextTemplateId: string) => {
+    const result = setTemplateId(nextTemplateId)
+    if (result.autoAdjustedColor === 'white') {
+      notify('深色底已自动将纯黑 Logo 切换为雾白，保证清晰可读。')
+    } else if (result.autoAdjustedColor === 'black') {
+      notify('浅色底已自动将雾白 Logo 切换为纯黑，保证清晰可读。')
+    }
+  }
+
   if (!hydrated) {
     return (
       <main className="loading-screen">
@@ -332,7 +348,7 @@ function App() {
         canUndo={past.length > 0}
         canRedo={future.length > 0}
         importRef={importRef}
-        onSelectTemplate={setTemplateId}
+        onSelectTemplate={handleSelectTemplate}
         onUndo={undo}
         onRedo={redo}
         onNew={() => {
@@ -352,6 +368,24 @@ function App() {
 
       <main className="workspace-split">
         <aside className="editor-column">
+          <BrandLogoPicker
+            style={renderModel.headerLogoStyle}
+            color={renderModel.headerLogoColor}
+            theme={activeTemplate.theme}
+            issuerName={renderModel.issuerName}
+            onChangeStyle={setHeaderLogoStyle}
+            onChangeColor={setHeaderLogoColor}
+            onChangeIssuerName={(issuerName) =>
+              updateQuote((current) => ({
+                ...current,
+                metadata: {
+                  ...current.metadata,
+                  issuerName,
+                },
+              }))
+            }
+          />
+
           <QuoteSetupPanel
             quote={quote}
             preTaxCents={renderModel.preTaxTotalCents}

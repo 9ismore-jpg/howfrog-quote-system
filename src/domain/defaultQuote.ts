@@ -1,6 +1,11 @@
 import { localDateString } from '../lib/date'
 import { createId } from '../lib/id'
 import {
+  DEFAULT_HEADER_LOGO_COLOR,
+  DEFAULT_HEADER_LOGO_STYLE,
+  DEFAULT_ISSUER_NAME,
+} from '../templates/brandLogos'
+import {
   addWorkdays,
   createDefaultLineItems,
   createDefaultTerms,
@@ -48,10 +53,13 @@ export function createDefaultQuote(): QuoteDocument {
     mode: 'items',
     status: 'draft',
     templateId: 'v2-a-light',
+    headerLogoStyle: DEFAULT_HEADER_LOGO_STYLE,
+    headerLogoColor: DEFAULT_HEADER_LOGO_COLOR,
     showClientSign: true,
     metadata: {
       projectName: '动态影像与视觉海报制作',
       customerName: '待填写客户名称',
+      issuerName: DEFAULT_ISSUER_NAME,
       quoteNumber: `HF-${quoteDate.replaceAll('-', '')}-001`,
       quoteDate,
       validUntil,

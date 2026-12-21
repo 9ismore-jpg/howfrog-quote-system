@@ -6,7 +6,16 @@ import {
   createDefaultTerms,
   reverseSolveLineItemPrices,
 } from '../domain/lineItems'
+import {
+  DEFAULT_HEADER_LOGO_COLOR,
+  DEFAULT_HEADER_LOGO_STYLE,
+  DEFAULT_ISSUER_NAME,
+  coerceLogoColorForTheme,
+} from '../templates/brandLogos'
+import { getTemplateById } from '../templates/registry'
 import type {
+  HeaderLogoColor,
+  HeaderLogoStyle,
   LineQuoteItem,
   PhaseWeights,
   QuoteCategory,
@@ -28,7 +37,9 @@ interface QuoteStore {
   setQuote: (quote: QuoteDocument) => void
   replaceWithNewQuote: () => void
   updateQuote: (updater: (quote: QuoteDocument) => QuoteDocument) => void
-  setTemplateId: (templateId: string) => void
+  setTemplateId: (templateId: string) => { autoAdjustedColor?: HeaderLogoColor }
+  setHeaderLogoStyle: (style: HeaderLogoStyle) => void
+  setHeaderLogoColor: (color: HeaderLogoColor) => void
   setPhaseWeight: (phase: QuotePhase, basisPoints: number) => void
   addCategory: () => void
   updateCategory: (categoryId: string, patch: Partial<QuoteCategory>) => void
@@ -64,10 +75,21 @@ function cloneQuote(quote: QuoteDocument): QuoteDocument {
 
 function hydrateQuoteDefaults(quote: QuoteDocument): QuoteDocument {
   const cloned = cloneQuote(quote)
+  const template = getTemplateById(cloned.templateId)
+  const safeColor = coerceLogoColorForTheme(
+    cloned.headerLogoColor,
+    template.theme,
+  ).color
   return {
     ...cloned,
     templateId: cloned.templateId ?? 'v2-a-light',
+    headerLogoStyle: cloned.headerLogoStyle ?? DEFAULT_HEADER_LOGO_STYLE,
+    headerLogoColor: safeColor ?? DEFAULT_HEADER_LOGO_COLOR,
     showClientSign: cloned.showClientSign ?? true,
+    metadata: {
+      ...cloned.metadata,
+      issuerName: cloned.metadata.issuerName ?? DEFAULT_ISSUER_NAME,
+    },
     lineItems:
       cloned.lineItems && cloned.lineItems.length > 0
         ? cloned.lineItems
@@ -162,14 +184,53 @@ export const useQuoteStore = create<QuoteStore>((set) => ({
       saveState: 'idle',
     })),
 
-  setTemplateId: (templateId) =>
+  setTemplateId: (templateId) => {
+    let autoAdjustedColor: HeaderLogoColor | undefined
+    set((state) => {
+      const nextTemplate = getTemplateById(templateId)
+      const coerced = coerceLogoColorForTheme(
+        state.quote.headerLogoColor,
+        nextTemplate.theme,
+      )
+      if (coerced.autoAdjusted) {
+        autoAdjustedColor = coerced.color
+      }
+      return {
+        quote: withSyncedTotals({
+          ...state.quote,
+          templateId,
+          headerLogoColor: coerced.color,
+        }),
+        saveState: 'idle',
+      }
+    })
+    return { autoAdjustedColor }
+  },
+
+  setHeaderLogoStyle: (headerLogoStyle) =>
     set((state) => ({
       quote: withSyncedTotals({
         ...state.quote,
-        templateId,
+        headerLogoStyle,
       }),
       saveState: 'idle',
     })),
+
+  setHeaderLogoColor: (headerLogoColor) =>
+    set((state) => {
+      const activeTemplate = getTemplateById(state.quote.templateId)
+      const coerced = coerceLogoColorForTheme(
+        headerLogoColor,
+        activeTemplate.theme,
+      )
+      return {
+        quote: withSyncedTotals({
+          ...state.quote,
+          headerLogoColor: coerced.color,
+        }),
+        saveState: 'idle',
+      }
+    }),
 
   setPhaseWeight: (phase, basisPoints) =>
     set((state) => ({

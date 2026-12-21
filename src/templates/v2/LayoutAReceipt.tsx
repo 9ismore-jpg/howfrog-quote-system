@@ -1,3 +1,4 @@
+import { resolveHeaderLogoUrl } from '../brandLogos'
 import { formatMoneyCents, type QuoteTemplateProps } from '../types'
 
 function SerratedEdge({
@@ -60,6 +61,12 @@ export function LayoutAReceipt({ model, assets, theme }: QuoteTemplateProps) {
   const totalColor = isDark ? '#B0FA00' : '#141414'
   const wmImg = isDark ? assets.wordmarkWhite : assets.wordmarkDark
   const scImg = isDark ? assets.scriptWhite : assets.scriptDark
+  const headerMarkUrl = resolveHeaderLogoUrl(
+    model.headerLogoStyle,
+    model.headerLogoColor,
+    theme,
+    import.meta.env.BASE_URL,
+  )
 
   const isItems = model.mode === 'items'
   const rowPadV = isItems ? (model.rows.length > 4 ? 10 : 18) : 11
@@ -108,25 +115,40 @@ export function LayoutAReceipt({ model, assets, theme }: QuoteTemplateProps) {
           }}
         >
           <div>
-            {/* Pure Logo Header */}
+            {/* Pure Logo Header (Fixed slot box prevents any layout shift across logo styles) */}
             <div
               style={{
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                marginBottom: 30,
+                marginBottom: 28,
               }}
             >
-              <img
-                src={assets.markLime}
-                alt="HOWFROG"
+              <div
+                data-testid="header-logo-slot"
                 style={{
-                  height: 26,
-                  width: 'auto',
-                  display: 'block',
+                  width: 58,
+                  height: 32,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
                   marginBottom: 10,
+                  flexShrink: 0,
                 }}
-              />
+              >
+                <img
+                  src={headerMarkUrl}
+                  alt="HOWFROG"
+                  style={{
+                    maxWidth: '100%',
+                    maxHeight: '100%',
+                    width: 'auto',
+                    height: 'auto',
+                    display: 'block',
+                    objectFit: 'contain',
+                  }}
+                />
+              </div>
               <img
                 src={wmImg}
                 alt="HOWFROG"
@@ -637,7 +659,7 @@ export function LayoutAReceipt({ model, assets, theme }: QuoteTemplateProps) {
                     fontSize: 8.5,
                     color: fgMuted,
                     letterSpacing: '0.12em',
-                    marginBottom: 6,
+                    marginBottom: 4,
                   }}
                 >
                   报价方
@@ -645,8 +667,27 @@ export function LayoutAReceipt({ model, assets, theme }: QuoteTemplateProps) {
                 <img
                   src={scImg}
                   alt="Howfrog"
-                  style={{ height: 26, width: 'auto', display: 'block' }}
+                  style={{
+                    height: 23,
+                    width: 'auto',
+                    display: 'block',
+                    marginBottom: model.issuerName ? 5 : 0,
+                  }}
                 />
+                {model.issuerName ? (
+                  <div
+                    data-testid="issuer-company-name"
+                    style={{
+                      fontSize: 8.2,
+                      fontWeight: 500,
+                      color: fgSub,
+                      letterSpacing: '0.02em',
+                      lineHeight: 1.35,
+                    }}
+                  >
+                    {model.issuerName}
+                  </div>
+                ) : null}
               </div>
             </div>
           </div>
