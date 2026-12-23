@@ -116,6 +116,10 @@ export interface QuoteDocument {
   retroAscii?: RetroAsciiConfig
   metadata: QuoteMetadata
   totalCents: number
+  /** 整包打包价（含税，单位：分）。设置后覆写最终含税总价，不破坏各项明细单价。 */
+  packageTotalCents?: number | null
+  /** 启用整包打包价时是否在报价单正文显示取整差额行（默认 true）。 */
+  showPackageAdjustment?: boolean
   moneyBasis: MoneyBasis
   taxRateBps: number
   phaseWeights: PhaseWeights

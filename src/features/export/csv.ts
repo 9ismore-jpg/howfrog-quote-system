@@ -1,4 +1,7 @@
-import { computeLineItemsSummary } from '../../domain/lineItems'
+import {
+  computeLineItemsSummary,
+  resolveEffectiveTotal,
+} from '../../domain/lineItems'
 import type {
   QuoteAllocation,
   QuoteDocument,
@@ -115,6 +118,10 @@ export function createQuoteCsv(
         yuan(row.amountCents),
       ])
     })
+    const effective = resolveEffectiveTotal(
+      summary.inclusiveTotalCents,
+      quote.packageTotalCents,
+    )
     rows.push(
       [],
       ['', zh ? '未税小计' : 'Subtotal', '', '', '', '', yuan(summary.preTaxTotalCents)],
@@ -129,8 +136,37 @@ export function createQuoteCsv(
         '',
         yuan(summary.taxTotalCents),
       ],
-      ['', zh ? '含税总价（RMB）' : 'Grand total', '', '', '', '', yuan(summary.inclusiveTotalCents)],
     )
+    if (effective.isPackageOverride && effective.packageAdjustmentCents !== 0) {
+      rows.push([
+        '',
+        zh
+          ? effective.packageAdjustmentCents < 0
+            ? '整包取整优惠'
+            : '整包取整调整'
+          : 'Package adjustment',
+        '',
+        '',
+        '',
+        '',
+        yuan(effective.packageAdjustmentCents),
+      ])
+    }
+    rows.push([
+      '',
+      effective.isPackageOverride
+        ? zh
+          ? '整包打包价（含税 RMB）'
+          : 'Package total'
+        : zh
+          ? '含税总价（RMB）'
+          : 'Grand total',
+      '',
+      '',
+      '',
+      '',
+      yuan(effective.inclusiveTotalCents),
+    ])
     if (quote.terms?.length) {
       rows.push([])
       quote.terms.forEach((term, index) => {
@@ -206,17 +242,27 @@ export function createQuoteCsv(
     })
   })
 
+  const effective = resolveEffectiveTotal(
+    allocation.inclusiveTotalCents,
+    quote.packageTotalCents,
+  )
   rows.push(
     [],
     [
       '',
       '',
       '',
-      zh ? '合计' : 'Total',
+      effective.isPackageOverride
+        ? zh
+          ? '整包打包价（含税）'
+          : 'Package total'
+        : zh
+          ? '合计'
+          : 'Total',
       '',
       yuan(allocation.preTaxTotalCents),
       yuan(allocation.taxTotalCents),
-      yuan(allocation.inclusiveTotalCents),
+      yuan(effective.inclusiveTotalCents),
       '',
       '',
     ],

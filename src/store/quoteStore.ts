@@ -74,6 +74,8 @@ interface QuoteStore {
   removeLineItem: (itemId: string) => void
   moveLineItem: (itemId: string, direction: -1 | 1) => void
   reverseSolveLineItems: (targetInclusiveCents: number) => void
+  setPackageTotal: (packageTotalCents: number | null) => void
+  setShowPackageAdjustment: (show: boolean) => void
   addTerm: () => void
   updateTerm: (termId: string, patch: Partial<QuoteTerm>) => void
   removeTerm: (termId: string) => void
@@ -122,7 +124,12 @@ function withSyncedTotals(quote: QuoteDocument): QuoteDocument {
   }
   if (updated.mode === 'items') {
     const summary = computeLineItemsSummary(updated)
-    updated.totalCents = summary.inclusiveTotalCents
+    updated.totalCents =
+      typeof updated.packageTotalCents === 'number' &&
+      Number.isFinite(updated.packageTotalCents) &&
+      updated.packageTotalCents >= 0
+        ? Math.round(updated.packageTotalCents)
+        : summary.inclusiveTotalCents
   }
   return updated
 }
@@ -546,6 +553,7 @@ export const useQuoteStore = create<QuoteStore>((set) => ({
       return {
         quote: withSyncedTotals({
           ...state.quote,
+          packageTotalCents: null,
           lineItems: solved,
         }),
         past: [...state.past, cloneQuote(state.quote)].slice(-HISTORY_LIMIT),
@@ -553,6 +561,36 @@ export const useQuoteStore = create<QuoteStore>((set) => ({
         saveState: 'idle',
       }
     }),
+
+  setPackageTotal: (packageTotalCents) =>
+    set((state) => {
+      const normalized =
+        packageTotalCents === null
+          ? null
+          : Math.max(0, Math.round(packageTotalCents))
+      return {
+        quote: withSyncedTotals({
+          ...state.quote,
+          packageTotalCents: normalized,
+          showPackageAdjustment:
+            state.quote.showPackageAdjustment ?? true,
+        }),
+        past: [...state.past, cloneQuote(state.quote)].slice(-HISTORY_LIMIT),
+        future: [],
+        saveState: 'idle',
+      }
+    }),
+
+  setShowPackageAdjustment: (show) =>
+    set((state) => ({
+      quote: withSyncedTotals({
+        ...state.quote,
+        showPackageAdjustment: show,
+      }),
+      past: [...state.past, cloneQuote(state.quote)].slice(-HISTORY_LIMIT),
+      future: [],
+      saveState: 'idle',
+    })),
 
   addTerm: () =>
     set((state) => {

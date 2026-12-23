@@ -1,5 +1,9 @@
 import { resolveHeaderLogoUrl } from '../brandLogos'
-import { formatMoneyCents, type QuoteTemplateProps } from '../types'
+import {
+  formatMoneyCents,
+  formatSignedMoneyCents,
+  type QuoteTemplateProps,
+} from '../types'
 
 function SerratedEdge({
   width,
@@ -466,7 +470,12 @@ export function LayoutAReceipt({ model, assets, theme }: QuoteTemplateProps) {
                   alignItems: 'baseline',
                   fontSize: 9.5,
                   color: fgSub,
-                  marginBottom: 14,
+                  marginBottom:
+                    model.isPackageOverride &&
+                    model.showPackageAdjustment &&
+                    model.packageAdjustmentCents !== 0
+                      ? 6
+                      : 14,
                 }}
               >
                 <span>
@@ -493,6 +502,47 @@ export function LayoutAReceipt({ model, assets, theme }: QuoteTemplateProps) {
                   ¥ {formatMoneyCents(model.taxTotalCents)}
                 </span>
               </div>
+              {model.isPackageOverride &&
+                model.showPackageAdjustment &&
+                model.packageAdjustmentCents !== 0 && (
+                  <div
+                    data-testid="quote-package-adjustment"
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'baseline',
+                      fontSize: 9.5,
+                      color: fgSub,
+                      marginBottom: 14,
+                    }}
+                  >
+                    <span>
+                      {model.packageAdjustmentCents < 0
+                        ? '整包取整优惠'
+                        : '整包取整调整'}{' '}
+                      <span
+                        style={{
+                          fontFamily: 'var(--hf-mono)',
+                          fontSize: 8.5,
+                          color: fgMuted,
+                          marginLeft: 5,
+                        }}
+                      >
+                        PACKAGE ROUNDING
+                      </span>
+                    </span>
+                    <span
+                      style={{
+                        fontFamily: 'var(--hf-mono)',
+                        fontWeight: 500,
+                        color: fg,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {formatSignedMoneyCents(model.packageAdjustmentCents)}
+                    </span>
+                  </div>
+                )}
               <div
                 style={{
                   borderTop: `1px dashed ${rule}`,
@@ -502,7 +552,7 @@ export function LayoutAReceipt({ model, assets, theme }: QuoteTemplateProps) {
                   alignItems: 'baseline',
                 }}
               >
-                <div>
+                <div data-testid="quote-grand-total-label">
                   <span
                     style={{
                       fontSize: 13,
@@ -526,6 +576,7 @@ export function LayoutAReceipt({ model, assets, theme }: QuoteTemplateProps) {
                   </span>
                 </div>
                 <div
+                  data-testid="quote-grand-total-amount"
                   style={{
                     fontFamily: 'var(--hf-mono)',
                     fontSize: 21,

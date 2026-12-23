@@ -1,6 +1,10 @@
 import { useMemo } from 'react'
 import { resolveHeaderLogoUrl } from '../brandLogos'
-import { formatMoneyCents, type QuoteTemplateProps } from '../types'
+import {
+  formatMoneyCents,
+  formatSignedMoneyCents,
+  type QuoteTemplateProps,
+} from '../types'
 import {
   generateDualPoleAsciiWave,
   generateTimecodeRulerAscii,
@@ -695,7 +699,12 @@ export function LayoutDRetroAscii({
               gap: 24,
               fontFamily: FONT_MONO,
               fontSize: 8.6,
-              marginBottom: 9,
+              marginBottom:
+                model.isPackageOverride &&
+                model.showPackageAdjustment &&
+                model.packageAdjustmentCents !== 0
+                  ? 5
+                  : 9,
             }}
           >
             <span style={{ color: INK_SUB }}>
@@ -713,6 +722,38 @@ export function LayoutDRetroAscii({
               ¥ {formatMoneyCents(model.taxTotalCents)}
             </span>
           </div>
+          {model.isPackageOverride &&
+            model.showPackageAdjustment &&
+            model.packageAdjustmentCents !== 0 && (
+              <div
+                data-testid="quote-package-adjustment"
+                style={{
+                  display: 'flex',
+                  justifyContent: 'flex-end',
+                  gap: 24,
+                  fontFamily: FONT_MONO,
+                  fontSize: 8.6,
+                  marginBottom: 9,
+                }}
+              >
+                <span style={{ color: INK_SUB }}>
+                  {model.packageAdjustmentCents < 0
+                    ? 'PACKAGE ROUNDING // 整包取整优惠'
+                    : 'PACKAGE ADJUST // 整包取整调整'}
+                </span>
+                <span
+                  style={{
+                    fontSize: 10.2,
+                    color: INK,
+                    minWidth: 94,
+                    textAlign: 'right',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {formatSignedMoneyCents(model.packageAdjustmentCents)}
+                </span>
+              </div>
+            )}
 
           <div
             style={{
@@ -724,6 +765,7 @@ export function LayoutDRetroAscii({
             }}
           >
             <span
+              data-testid="quote-grand-total-label"
               style={{
                 background: ACID_HL,
                 padding: '2px 7px',
@@ -735,6 +777,7 @@ export function LayoutDRetroAscii({
               TOTAL (RMB) // 含税总价
             </span>
             <span
+              data-testid="quote-grand-total-amount"
               style={{
                 fontFamily: FONT_MONO,
                 fontSize: 20.5,

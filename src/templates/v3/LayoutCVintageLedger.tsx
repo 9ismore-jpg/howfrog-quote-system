@@ -1,7 +1,11 @@
 import { EyeOff, ImagePlus, Move, RotateCcw, RotateCw } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { resolveHeaderLogoUrl } from '../brandLogos'
-import { formatMoneyCents, type QuoteTemplateProps } from '../types'
+import {
+  formatMoneyCents,
+  formatSignedMoneyCents,
+  type QuoteTemplateProps,
+} from '../types'
 
 const RED = '#C44536'
 const RED_SOFT = '#DF8A7E'
@@ -895,7 +899,12 @@ export function LayoutCVintageLedger({
                 justifyContent: 'flex-end',
                 gap: 26,
                 fontSize: 9,
-                marginBottom: 9,
+                marginBottom:
+                  model.isPackageOverride &&
+                  model.showPackageAdjustment &&
+                  model.packageAdjustmentCents !== 0
+                    ? 5
+                    : 9,
               }}
             >
               <span style={{ color: INK_SUB }}>
@@ -914,6 +923,38 @@ export function LayoutCVintageLedger({
                 ¥ {formatMoneyCents(model.taxTotalCents)}
               </span>
             </div>
+            {model.isPackageOverride &&
+              model.showPackageAdjustment &&
+              model.packageAdjustmentCents !== 0 && (
+                <div
+                  data-testid="quote-package-adjustment"
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'flex-end',
+                    gap: 26,
+                    fontSize: 9,
+                    marginBottom: 9,
+                  }}
+                >
+                  <span style={{ color: INK_SUB }}>
+                    {model.packageAdjustmentCents < 0
+                      ? '整包取整优惠 PACKAGE ROUNDING'
+                      : '整包取整调整 PACKAGE ADJUSTMENT'}
+                  </span>
+                  <span
+                    style={{
+                      fontFamily: FONT_MONO,
+                      fontSize: 10.2,
+                      color: RED,
+                      minWidth: 92,
+                      textAlign: 'right',
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    {formatSignedMoneyCents(model.packageAdjustmentCents)}
+                  </span>
+                </div>
+              )}
 
             <div
               style={{
@@ -925,6 +966,7 @@ export function LayoutCVintageLedger({
               }}
             >
               <span
+                data-testid="quote-grand-total-label"
                 style={{
                   fontSize: 11.5,
                   fontWeight: 700,
@@ -934,6 +976,7 @@ export function LayoutCVintageLedger({
                 含税总价 TOTAL (RMB)
               </span>
               <span
+                data-testid="quote-grand-total-amount"
                 style={{
                   fontFamily: FONT_MONO,
                   fontSize: 19.5,

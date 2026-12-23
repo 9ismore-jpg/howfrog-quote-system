@@ -617,6 +617,148 @@ textarea {
   color: var(--lime);
 }
 
+.summary-orig-strike {
+  display: block;
+  margin-top: 2px;
+  font-size: 9.5px;
+  font-weight: 400;
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+/* ===== PACKAGE TOTAL / ROUNDING OVERRIDE ===== */
+.package-total-box {
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 7px;
+  background: var(--bg-input);
+  border: 1px dashed var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.package-total-box.is-active {
+  border-style: solid;
+  border-color: rgba(176, 250, 0, 0.45);
+  background: rgba(176, 250, 0, 0.045);
+}
+
+.package-total-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.package-total-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.package-total-box.is-active .package-total-title {
+  color: var(--lime);
+}
+
+.package-status-muted {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.package-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--text-sub);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.package-reset-btn:hover {
+  border-color: var(--lime);
+  color: var(--lime);
+}
+
+.package-rounding-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.package-rounding-presets button {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-sub);
+  font-size: 10.5px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.package-rounding-presets button:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.package-rounding-presets button.is-active {
+  border-color: var(--lime);
+  color: var(--lime);
+  background: var(--lime-dim);
+  font-weight: 600;
+}
+
+.package-input-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.package-money-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.package-active-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.package-diff-note {
+  margin: 0;
+  font-family: var(--hf-mono);
+  font-size: 10px;
+  line-height: 1.45;
+  color: var(--text-sub);
+}
+
+.package-diff-note strong {
+  color: var(--lime);
+}
+
+.package-adjust-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--text-sub);
+  cursor: pointer;
+}
+
+.package-adjust-toggle input {
+  accent-color: var(--lime);
+}
+
 /* ===== LINE ITEMS EDITOR ===== */
 .reverse-solve-box {
   display: flex;

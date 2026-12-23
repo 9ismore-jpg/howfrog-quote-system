@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   addWorkdays,
   computeLineItemsSummary,
+  computeRoundedPackageCents,
   createDefaultLineItems,
+  resolveEffectiveTotal,
   reverseSolveLineItemPrices,
 } from './lineItems'
 
@@ -60,5 +62,30 @@ describe('lineItems domain engine', () => {
       taxRateBps: 100,
     })
     expect(summary.issues.map((i) => i.code)).toContain('NO_LINE_ITEM')
+  })
+
+  it('支持对带角分零头的含税总价（如 ¥68,262.01 / ¥40,000.10）一键整包取整并计算差额', () => {
+    expect(computeRoundedPackageCents(6_826_201, 'floor-yuan')).toBe(6_826_200)
+    expect(computeRoundedPackageCents(6_826_201, 'floor-ten')).toBe(6_826_000)
+    expect(computeRoundedPackageCents(6_826_201, 'floor-hundred')).toBe(6_820_000)
+    expect(computeRoundedPackageCents(6_826_201, 'floor-thousand')).toBe(6_800_000)
+    expect(computeRoundedPackageCents(6_826_201, 'round-hundred')).toBe(6_830_000)
+    expect(computeRoundedPackageCents(4_000_010, 'floor-yuan')).toBe(4_000_000)
+
+    const overridden = resolveEffectiveTotal(6_826_201, 6_800_000)
+    expect(overridden).toEqual({
+      isPackageOverride: true,
+      calculatedInclusiveTotalCents: 6_826_201,
+      inclusiveTotalCents: 6_800_000,
+      packageAdjustmentCents: -26_201,
+    })
+
+    const natural = resolveEffectiveTotal(6_826_201, null)
+    expect(natural).toEqual({
+      isPackageOverride: false,
+      calculatedInclusiveTotalCents: 6_826_201,
+      inclusiveTotalCents: 6_826_201,
+      packageAdjustmentCents: 0,
+    })
   })
 })

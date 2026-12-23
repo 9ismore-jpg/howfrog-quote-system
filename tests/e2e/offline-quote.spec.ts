@@ -399,3 +399,90 @@ test('V3 版式 C（照片上传、自由拖拽与缩放）与版式 D（5 款 A
   await expect(page.locator('.a4-layout-d')).toBeVisible()
   await expect(page.getByTestId('ascii-card-slot')).toContainText('MOTION.SEQ')
 })
+
+test('V3.1 整包取整与自定义打包价覆写：一键抹零、手动输入、差额行显隐、全版式同步与刷新持久化', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await page.goto('/')
+  await unlockWorkspace(page)
+
+  // Modify second line item price so calculated inclusive total has ugly cents (e.g. .01 / .10)
+  const posterUnitInput = page.getByLabel('海报 Layout（涉及 AIGC） 未税单价')
+  await posterUnitInput.fill('4020.67')
+  await posterUnitInput.blur()
+  await expect(page.getByTestId('quote-grand-total-amount')).toContainText(
+    '40,062.63',
+  )
+
+  // 1. One-click 抹零到百 -> overrides grand total cleanly to 40,000.00 and shows rounding adjustment
+  await page
+    .getByRole('group', { name: '一键整包取整' })
+    .getByRole('button', { name: '抹零到百' })
+    .click()
+  await expect(page.getByTestId('quote-grand-total-label')).toContainText(
+    '含税总价',
+  )
+  await expect(page.getByTestId('quote-grand-total-label')).not.toContainText(
+    '打包取整',
+  )
+  await expect(page.getByTestId('quote-grand-total-amount')).toContainText(
+    '40,000.00',
+  )
+  await expect(page.getByTestId('quote-package-adjustment')).toContainText(
+    '-¥ 62.63',
+  )
+
+  // 2. Manual custom whole package price (e.g. 38800) overrides across all layouts
+  const pkgInput = page.getByLabel('自定义整包打包价')
+  await pkgInput.fill('38800')
+  await page.getByRole('button', { name: '设为打包价' }).click()
+  await expect(page.getByTestId('quote-grand-total-amount')).toContainText(
+    '38,800.00',
+  )
+  await expect(page.getByTestId('package-diff-note')).toContainText('38,800.00')
+
+  // Verify parity on Layout B, Layout C, and Layout D
+  const templateGroup = page.getByRole('group', { name: '视觉版式切换' })
+  for (const label of ['版式 B · 浅色', '版式 C · 复古', '版式 D · 代码']) {
+    await templateGroup.getByRole('button', { name: label }).click()
+    await expect(page.getByTestId('quote-grand-total-label')).toContainText(
+      '含税总价',
+    )
+    await expect(page.getByTestId('quote-grand-total-label')).not.toContainText(
+      '打包取整',
+    )
+    await expect(page.getByTestId('quote-grand-total-amount')).toContainText(
+      '38,800.00',
+    )
+    await expect(page.getByTestId('quote-package-adjustment')).toBeVisible()
+  }
+
+  // 3. Toggle off adjustment row -> pure clean override without extra line, persists across reload
+  await page.getByLabel('在报价单正文显示「整包取整差额」行').uncheck()
+  await expect(page.getByTestId('quote-package-adjustment')).toHaveCount(0)
+  await expect(page.getByTestId('quote-grand-total-amount')).toContainText(
+    '38,800.00',
+  )
+
+  await expect(page.locator('.save-indicator')).toContainText('已保存', {
+    timeout: 10_000,
+  })
+  await page.reload()
+  await expect(page.getByTestId('quote-grand-total-amount')).toContainText(
+    '38,800.00',
+  )
+  await expect(page.getByTestId('quote-package-adjustment')).toHaveCount(0)
+
+  // 4. Reset to calculated total
+  await page.getByRole('button', { name: '恢复计算价' }).click()
+  await expect(page.getByTestId('quote-grand-total-label')).toContainText(
+    '含税总价',
+  )
+  await expect(page.getByTestId('quote-grand-total-label')).not.toContainText(
+    '打包取整',
+  )
+  await expect(page.getByTestId('quote-grand-total-amount')).toContainText(
+    '40,062.63',
+  )
+})

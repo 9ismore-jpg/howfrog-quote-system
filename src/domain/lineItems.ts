@@ -111,6 +111,65 @@ export function computeLineItemsSummary(
   }
 }
 
+export type PackageRoundingPreset =
+  | 'floor-yuan'
+  | 'floor-ten'
+  | 'floor-hundred'
+  | 'floor-thousand'
+  | 'round-hundred'
+
+export function computeRoundedPackageCents(
+  calculatedInclusiveCents: number,
+  preset: PackageRoundingPreset,
+): number {
+  const safe = Math.max(0, Math.round(calculatedInclusiveCents))
+  switch (preset) {
+    case 'floor-yuan':
+      return Math.floor(safe / 100) * 100
+    case 'floor-ten':
+      return Math.floor(safe / 1_000) * 1_000
+    case 'floor-hundred':
+      return Math.floor(safe / 10_000) * 10_000
+    case 'floor-thousand':
+      return Math.floor(safe / 100_000) * 100_000
+    case 'round-hundred':
+      return Math.round(safe / 10_000) * 10_000
+  }
+}
+
+export interface EffectiveTotalSummary {
+  isPackageOverride: boolean
+  calculatedInclusiveTotalCents: number
+  inclusiveTotalCents: number
+  packageAdjustmentCents: number
+}
+
+export function resolveEffectiveTotal(
+  calculatedInclusiveCents: number,
+  packageTotalCents?: number | null,
+): EffectiveTotalSummary {
+  const calc = Math.max(0, Math.round(calculatedInclusiveCents))
+  if (
+    typeof packageTotalCents === 'number' &&
+    Number.isFinite(packageTotalCents) &&
+    packageTotalCents >= 0
+  ) {
+    const override = Math.round(packageTotalCents)
+    return {
+      isPackageOverride: true,
+      calculatedInclusiveTotalCents: calc,
+      inclusiveTotalCents: override,
+      packageAdjustmentCents: override - calc,
+    }
+  }
+  return {
+    isPackageOverride: false,
+    calculatedInclusiveTotalCents: calc,
+    inclusiveTotalCents: calc,
+    packageAdjustmentCents: 0,
+  }
+}
+
 export function reverseSolveLineItemPrices(
   items: LineQuoteItem[],
   targetInclusiveCents: number,

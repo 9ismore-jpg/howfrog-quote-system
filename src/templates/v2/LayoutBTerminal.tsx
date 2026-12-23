@@ -1,5 +1,9 @@
 import { resolveHeaderLogoUrl } from '../brandLogos'
-import { formatMoneyCents, type QuoteTemplateProps } from '../types'
+import {
+  formatMoneyCents,
+  formatSignedMoneyCents,
+  type QuoteTemplateProps,
+} from '../types'
 
 export function LayoutBTerminal({ model, assets, theme }: QuoteTemplateProps) {
   const isDark = theme === 'dark'
@@ -377,7 +381,12 @@ export function LayoutBTerminal({ model, assets, theme }: QuoteTemplateProps) {
               alignItems: 'baseline',
               fontSize: 10.5,
               color: fgSub,
-              marginBottom: 14,
+              marginBottom:
+                model.isPackageOverride &&
+                model.showPackageAdjustment &&
+                model.packageAdjustmentCents !== 0
+                  ? 8
+                  : 14,
             }}
           >
             <span>VAT {model.taxRatePercentText}% (增值税专票税费)</span>
@@ -398,6 +407,44 @@ export function LayoutBTerminal({ model, assets, theme }: QuoteTemplateProps) {
               VAT ¥ {formatMoneyCents(model.taxTotalCents)}
             </span>
           </div>
+
+          {model.isPackageOverride &&
+            model.showPackageAdjustment &&
+            model.packageAdjustmentCents !== 0 && (
+              <div
+                data-testid="quote-package-adjustment"
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'baseline',
+                  fontSize: 10.2,
+                  color: fgSub,
+                  marginBottom: 14,
+                }}
+              >
+                <span>
+                  {model.packageAdjustmentCents < 0
+                    ? 'PACKAGE ROUNDING (整包取整优惠)'
+                    : 'PACKAGE ADJUSTMENT (整包取整调整)'}
+                </span>
+                <span
+                  style={{
+                    flex: 1,
+                    borderBottom: `1px dotted ${dotsColor}`,
+                    margin: '0 10px 3px 10px',
+                  }}
+                />
+                <span
+                  style={{
+                    color: fg,
+                    fontWeight: 600,
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {formatSignedMoneyCents(model.packageAdjustmentCents)}
+                </span>
+              </div>
+            )}
 
           <div
             style={{
@@ -421,6 +468,7 @@ export function LayoutBTerminal({ model, assets, theme }: QuoteTemplateProps) {
             }}
           >
             <div
+              data-testid="quote-grand-total-label"
               style={{
                 fontSize: 14,
                 fontWeight: 700,
@@ -431,6 +479,7 @@ export function LayoutBTerminal({ model, assets, theme }: QuoteTemplateProps) {
               Total (含税总价):
             </div>
             <div
+              data-testid="quote-grand-total-amount"
               style={{
                 fontSize: 22,
                 fontWeight: 700,

@@ -92,6 +92,8 @@ export const quoteDocumentSchema: z.ZodType<QuoteDocument> = z.object({
     notes: z.string(),
   }),
   totalCents: z.number().int().nonnegative(),
+  packageTotalCents: z.number().int().nonnegative().nullable().optional(),
+  showPackageAdjustment: z.boolean().optional(),
   moneyBasis: z.enum(['tax-inclusive', 'pre-tax']),
   taxRateBps: z.number().int().nonnegative(),
   phaseWeights: z.object({

@@ -1,5 +1,10 @@
-import { FolderOpen } from 'lucide-react'
-import { addWorkdays } from '../domain/lineItems'
+import { FolderOpen, PackageCheck, RotateCcw } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import {
+  addWorkdays,
+  computeRoundedPackageCents,
+  type PackageRoundingPreset,
+} from '../domain/lineItems'
 import type {
   MoneyBasis,
   QuoteDocument,
@@ -29,23 +34,65 @@ export function QuoteSetupPanel({
   folderQuoteCount,
   preTaxCents,
   taxCents,
+  calculatedInclusiveCents,
   inclusiveCents,
+  isPackageOverride,
+  packageAdjustmentCents,
   issueCount,
   onOpenProjects,
   onUpdate,
   onPhaseWeight,
+  onSetPackageTotal,
+  onTogglePackageAdjustment,
 }: {
   quote: QuoteDocument
   folderName?: string
   folderQuoteCount?: number
   preTaxCents: number
   taxCents: number
+  calculatedInclusiveCents: number
   inclusiveCents: number
+  isPackageOverride: boolean
+  packageAdjustmentCents: number
   issueCount: number
   onOpenProjects?: () => void
   onUpdate: (updater: (quote: QuoteDocument) => QuoteDocument) => void
   onPhaseWeight: (phase: QuotePhase, basisPoints: number) => void
+  onSetPackageTotal: (packageTotalCents: number | null) => void
+  onTogglePackageAdjustment: (show: boolean) => void
 }) {
+  const [packageDraftYuan, setPackageDraftYuan] = useState(() =>
+    isPackageOverride
+      ? String(Number((inclusiveCents / 100).toFixed(2)))
+      : String(Math.floor(calculatedInclusiveCents / 100)),
+  )
+
+  useEffect(() => {
+    setPackageDraftYuan(
+      isPackageOverride
+        ? String(Number((inclusiveCents / 100).toFixed(2)))
+        : String(Math.floor(calculatedInclusiveCents / 100)),
+    )
+  }, [quote.id, isPackageOverride, inclusiveCents, calculatedInclusiveCents])
+
+  const commitPackageDraft = () => {
+    const cleaned = packageDraftYuan.replaceAll(',', '').trim()
+    if (!cleaned) {
+      onSetPackageTotal(null)
+      return
+    }
+    const parsed = Number.parseFloat(cleaned)
+    if (!Number.isFinite(parsed) || parsed < 0) return
+    onSetPackageTotal(Math.round(parsed * 100))
+  }
+
+  const applyPackagePreset = (preset: PackageRoundingPreset) => {
+    const roundedCents = computeRoundedPackageCents(
+      calculatedInclusiveCents,
+      preset,
+    )
+    onSetPackageTotal(roundedCents)
+  }
   const setMode = (mode: QuoteMode) =>
     onUpdate((current) => ({ ...current, mode }))
   const setBasis = (moneyBasis: MoneyBasis) =>
@@ -347,16 +394,153 @@ export function QuoteSetupPanel({
             </dd>
           </div>
           <div className="is-total">
-            <dt>含税总价</dt>
+            <dt>{isPackageOverride ? '整包打包价' : '含税总价'}</dt>
             <dd>
               ¥
               {(inclusiveCents / 100).toLocaleString('en-US', {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2,
               })}
+              {isPackageOverride && packageAdjustmentCents !== 0 && (
+                <small className="summary-orig-strike">
+                  原 ¥
+                  {(calculatedInclusiveCents / 100).toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </small>
+              )}
             </dd>
           </div>
         </dl>
+
+        <div
+          className={`package-total-box${isPackageOverride ? ' is-active' : ''}`}
+          aria-label="整包取整与打包价覆写"
+        >
+          <div className="package-total-head">
+            <span className="package-total-title">
+              <PackageCheck size={13} />
+              整包取整 / 打包价
+            </span>
+            {isPackageOverride ? (
+              <button
+                type="button"
+                className="package-reset-btn"
+                onClick={() => onSetPackageTotal(null)}
+              >
+                <RotateCcw size={11} />
+                恢复计算价
+              </button>
+            ) : (
+              <span className="package-status-muted">按明细自动合计</span>
+            )}
+          </div>
+
+          <div
+            className="package-rounding-presets"
+            role="group"
+            aria-label="一键整包取整"
+          >
+            {(
+              [
+                ['floor-yuan', '抹零到元'],
+                ['floor-ten', '抹零到十'],
+                ['floor-hundred', '抹零到百'],
+                ['floor-thousand', '抹零到千'],
+                ['round-hundred', '四舍五入百'],
+              ] as const
+            ).map(([preset, label]) => {
+              const target = computeRoundedPackageCents(
+                calculatedInclusiveCents,
+                preset,
+              )
+              const active =
+                isPackageOverride && inclusiveCents === target
+              return (
+                <button
+                  key={preset}
+                  type="button"
+                  className={active ? 'is-active' : ''}
+                  title={`整包取整为 ¥${(target / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
+                  onClick={() => applyPackagePreset(preset)}
+                >
+                  {label}
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="package-input-row">
+            <label className="money-input is-compact package-money-field">
+              <span>¥</span>
+              <input
+                type="text"
+                inputMode="decimal"
+                aria-label="自定义整包打包价"
+                placeholder="输入整包金额，如 40000"
+                value={packageDraftYuan}
+                onChange={(event) => setPackageDraftYuan(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault()
+                    commitPackageDraft()
+                  }
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              className="button button-lime button-sm"
+              onClick={commitPackageDraft}
+            >
+              设为打包价
+            </button>
+          </div>
+
+          {isPackageOverride && (
+            <div className="package-active-meta">
+              <p className="package-diff-note" data-testid="package-diff-note">
+                原含税合计 ¥
+                {(calculatedInclusiveCents / 100).toLocaleString('en-US', {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+                {' → '}
+                <strong>
+                  ¥
+                  {(inclusiveCents / 100).toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </strong>
+                {packageAdjustmentCents !== 0 && (
+                  <span>
+                    （差额 {packageAdjustmentCents < 0 ? '-' : '+'}¥
+                    {(Math.abs(packageAdjustmentCents) / 100).toLocaleString(
+                      'en-US',
+                      {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      },
+                    )}
+                    ）
+                  </span>
+                )}
+              </p>
+              <label className="package-adjust-toggle">
+                <input
+                  type="checkbox"
+                  checked={quote.showPackageAdjustment ?? true}
+                  onChange={(event) =>
+                    onTogglePackageAdjustment(event.target.checked)
+                  }
+                />
+                在报价单正文显示「整包取整差额」行
+              </label>
+            </div>
+          )}
+        </div>
       </section>
 
       {!isItemsMode && (

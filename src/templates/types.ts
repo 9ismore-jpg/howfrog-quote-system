@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import { resolveEffectiveTotal } from '../domain/lineItems'
 import type {
   HeaderLogoColor,
   HeaderLogoStyle,
@@ -59,7 +60,11 @@ export interface QuoteRenderModel {
   rows: RenderLineRow[]
   preTaxTotalCents: number
   taxTotalCents: number
+  calculatedInclusiveTotalCents: number
   inclusiveTotalCents: number
+  isPackageOverride: boolean
+  packageAdjustmentCents: number
+  showPackageAdjustment: boolean
   terms: QuoteTerm[]
   notes: string
   showClientSign: boolean
@@ -100,6 +105,11 @@ export function formatMoneyCents(cents: number): string {
   })
 }
 
+export function formatSignedMoneyCents(cents: number): string {
+  const sign = cents < 0 ? '-' : '+'
+  return `${sign}¥ ${formatMoneyCents(Math.abs(cents))}`
+}
+
 export function buildQuoteRenderModel(
   quote: QuoteDocument,
   allocation: QuoteAllocation,
@@ -129,6 +139,10 @@ export function buildQuoteRenderModel(
       unitLabel: row.unit || '个',
       amountCents: row.amountCents,
     }))
+    const effective = resolveEffectiveTotal(
+      lineSummary.inclusiveTotalCents,
+      quote.packageTotalCents,
+    )
     return {
       mode: quote.mode,
       docNo: quote.metadata.quoteNumber,
@@ -144,7 +158,11 @@ export function buildQuoteRenderModel(
       rows,
       preTaxTotalCents: lineSummary.preTaxTotalCents,
       taxTotalCents: lineSummary.taxTotalCents,
-      inclusiveTotalCents: lineSummary.inclusiveTotalCents,
+      calculatedInclusiveTotalCents: effective.calculatedInclusiveTotalCents,
+      inclusiveTotalCents: effective.inclusiveTotalCents,
+      isPackageOverride: effective.isPackageOverride,
+      packageAdjustmentCents: effective.packageAdjustmentCents,
+      showPackageAdjustment: quote.showPackageAdjustment ?? true,
       terms: quote.terms ?? [],
       notes: quote.metadata.notes,
       showClientSign: quote.showClientSign ?? true,
@@ -176,6 +194,11 @@ export function buildQuoteRenderModel(
     }
   })
 
+  const effective = resolveEffectiveTotal(
+    allocation.inclusiveTotalCents,
+    quote.packageTotalCents,
+  )
+
   return {
     mode: quote.mode,
     docNo: quote.metadata.quoteNumber,
@@ -191,7 +214,11 @@ export function buildQuoteRenderModel(
     rows,
     preTaxTotalCents: allocation.preTaxTotalCents,
     taxTotalCents: allocation.taxTotalCents,
-    inclusiveTotalCents: allocation.inclusiveTotalCents,
+    calculatedInclusiveTotalCents: effective.calculatedInclusiveTotalCents,
+    inclusiveTotalCents: effective.inclusiveTotalCents,
+    isPackageOverride: effective.isPackageOverride,
+    packageAdjustmentCents: effective.packageAdjustmentCents,
+    showPackageAdjustment: quote.showPackageAdjustment ?? true,
     terms: quote.terms ?? [],
     notes: quote.metadata.notes,
     showClientSign: quote.showClientSign ?? true,

@@ -87,6 +87,8 @@ function QuoteWorkspace({ onLock }: { onLock: () => void }) {
     removeLineItem,
     moveLineItem,
     reverseSolveLineItems,
+    setPackageTotal,
+    setShowPackageAdjustment,
     addTerm,
     updateTerm,
     removeTerm,
@@ -711,11 +713,25 @@ function QuoteWorkspace({ onLock }: { onLock: () => void }) {
             folderQuoteCount={currentFolder?.quoteCount}
             preTaxCents={renderModel.preTaxTotalCents}
             taxCents={renderModel.taxTotalCents}
+            calculatedInclusiveCents={renderModel.calculatedInclusiveTotalCents}
             inclusiveCents={renderModel.inclusiveTotalCents}
+            isPackageOverride={renderModel.isPackageOverride}
+            packageAdjustmentCents={renderModel.packageAdjustmentCents}
             issueCount={activeIssues.length}
             onOpenProjects={() => openProjectDrawer('current')}
             onUpdate={updateQuote}
             onPhaseWeight={setPhaseWeight}
+            onSetPackageTotal={(nextCents) => {
+              setPackageTotal(nextCents)
+              if (nextCents === null) {
+                notify('已恢复按明细自动计算含税总价')
+              } else {
+                notify(
+                  `已应用整包打包价 ¥${(nextCents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
+                )
+              }
+            }}
+            onTogglePackageAdjustment={setShowPackageAdjustment}
           />
 
           {quote.mode === 'items' ? (
