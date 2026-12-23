@@ -486,3 +486,76 @@ test('V3.1 整包取整与自定义打包价覆写：一键抹零、手动输入
     '40,062.63',
   )
 })
+
+function countPdfPages(pdfBuffer: Buffer): number {
+  return (pdfBuffer.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length
+}
+
+test('V3.1.1 PDF 单页防溢出回归：全部 6 套版式（含整包取整行与 4 项明细）均严格导出 1 页且无空白灰页', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await page.goto('/')
+  await unlockWorkspace(page)
+
+  // Enable package rounding adjustment row (previously pushed Layout A to 2 pages with a blank gray Page 1)
+  const posterUnitInput = page.getByLabel('海报 Layout（涉及 AIGC） 未税单价')
+  await posterUnitInput.fill('4020.67')
+  await posterUnitInput.blur()
+  await page
+    .getByRole('group', { name: '一键整包取整' })
+    .getByRole('button', { name: '抹零到百' })
+    .click()
+  await expect(page.getByTestId('quote-package-adjustment')).toBeVisible()
+
+  const templateGroup = page.getByRole('group', { name: '视觉版式切换' })
+  const allTemplates = [
+    '版式 A · 浅色',
+    '版式 A · 深色',
+    '版式 B · 浅色',
+    '版式 B · 深色',
+    '版式 C · 复古',
+    '版式 D · 代码',
+  ]
+
+  for (const label of allTemplates) {
+    await templateGroup.getByRole('button', { name: label }).click()
+    await expect(page.getByTestId('preview-sheet-frame')).toHaveAttribute(
+      'data-print-fit',
+      'single',
+    )
+
+    if (label.startsWith('版式 A')) {
+      const display = await page
+        .locator('.a4-sheet')
+        .evaluate((el) => window.getComputedStyle(el).display)
+      expect(display).toBe('block')
+    }
+
+    const pdfCss = await page.pdf({
+      printBackground: true,
+      preferCSSPageSize: true,
+    })
+    expect(countPdfPages(pdfCss), `${label} (CSS page size)`).toBe(1)
+
+    const pdfA4 = await page.pdf({
+      printBackground: true,
+      format: 'A4',
+    })
+    expect(countPdfPages(pdfA4), `${label} (A4)`).toBe(1)
+  }
+
+  // Add 2 more line items (4 items + package rounding) and verify Layout A & D still export cleanly as 1 page
+  const addBtn = page.getByRole('button', { name: /新增/ }).first()
+  await addBtn.click()
+  await addBtn.click()
+
+  for (const label of ['版式 A · 浅色', '版式 D · 代码']) {
+    await templateGroup.getByRole('button', { name: label }).click()
+    const pdfCss = await page.pdf({
+      printBackground: true,
+      preferCSSPageSize: true,
+    })
+    expect(countPdfPages(pdfCss), `${label} 4-items`).toBe(1)
+  }
+})

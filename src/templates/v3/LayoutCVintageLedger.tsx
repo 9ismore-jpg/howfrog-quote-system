@@ -480,13 +480,13 @@ export function LayoutCVintageLedger({
           style={{
             flex: 1,
             minWidth: 0,
-            padding: '15px 16px 14px 16px',
+            padding: '13px 16px 12px 16px',
             display: 'flex',
             flexDirection: 'column',
           }}
         >
           {/* Classic Clean Header: ONLY Red Double-Underlined 报价单 */}
-          <div style={{ textAlign: 'center', marginBottom: 10 }}>
+          <div style={{ textAlign: 'center', marginBottom: 8 }}>
             <span
               style={{
                 display: 'inline-block',
@@ -745,7 +745,7 @@ export function LayoutCVintageLedger({
                 <tr
                   key={row.id}
                   style={{
-                    height: 34,
+                    height: 29,
                     borderBottom: `0.65px solid ${RED_SOFT}`,
                   }}
                 >
@@ -840,7 +840,7 @@ export function LayoutCVintageLedger({
                   <tr
                     key={`empty-${rowNo}`}
                     style={{
-                      height: 34,
+                      height: 28,
                       borderBottom:
                         idx < emptyRowCount - 1
                           ? `0.65px solid ${RED_SOFT}`
@@ -869,7 +869,7 @@ export function LayoutCVintageLedger({
           </table>
 
           {/* Unboxed Minimalist Totals */}
-          <div style={{ marginTop: 15 }}>
+          <div style={{ marginTop: 11 }}>
             <div
               style={{
                 display: 'flex',
@@ -993,11 +993,11 @@ export function LayoutCVintageLedger({
           {/* Terms & Conditions + Repositioned Green HOWFROG Logo Directly Above '报价方' */}
           <div
             style={{
-              marginTop: 16,
+              marginTop: 11,
               borderTop: `0.7px dashed ${RED_SOFT}`,
-              paddingTop: 10,
+              paddingTop: 8,
               position: 'relative',
-              paddingBottom: 14,
+              paddingBottom: 10,
             }}
           >
             <div
@@ -1007,7 +1007,7 @@ export function LayoutCVintageLedger({
                 fontWeight: 600,
                 color: RED,
                 letterSpacing: '0.14em',
-                marginBottom: 6,
+                marginBottom: 5,
               }}
             >
               TERMS &amp; CONDITIONS · 报价声明与条款
@@ -1016,7 +1016,7 @@ export function LayoutCVintageLedger({
               style={{
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 4.5,
+                gap: 3.5,
                 paddingRight: 58,
               }}
             >
@@ -1085,7 +1085,7 @@ export function LayoutCVintageLedger({
             style={{
               marginTop: 'auto',
               borderTop: `0.75px solid ${RED_SOFT}`,
-              paddingTop: 10,
+              paddingTop: 8,
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'flex-end',
@@ -1094,7 +1094,7 @@ export function LayoutCVintageLedger({
           >
             {model.showClientSign ? (
               <div style={{ width: 206 }}>
-                <div style={{ fontSize: 8.4, color: RED, marginBottom: 34 }}>
+                <div style={{ fontSize: 8.4, color: RED, marginBottom: 24 }}>
                   甲方确认签章 / CLIENT APPROVAL
                 </div>
                 <div style={{ borderTop: `0.8px solid ${INK}`, paddingTop: 5 }}>

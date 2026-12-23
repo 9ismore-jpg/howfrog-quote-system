@@ -129,6 +129,15 @@ export function LayoutDRetroAscii({
   )
 
   const dotDate = model.issueDate.replaceAll('-', '.')
+  const compactRows = model.mode !== 'items' || model.rows.length >= 4
+  const rowPadY =
+    model.rows.length >= 5
+      ? 4
+      : model.rows.length === 4 || model.mode !== 'items'
+        ? 4.5
+        : model.rows.length === 3
+          ? 6
+          : 7.5
 
   return (
     <div
@@ -136,17 +145,17 @@ export function LayoutDRetroAscii({
       style={{
         background: '#FFFFFF',
         color: INK,
-        padding: '24px 26px',
+        padding: '18px 24px',
         fontFamily: FONT_SANS,
         display: 'flex',
         flexDirection: 'column',
-        gap: 12,
+        gap: compactRows ? 7 : 9,
       }}
     >
       {/* 1. Top Retro OS Menu Bar */}
       <div
         style={{
-          height: 24,
+          height: 22,
           borderTop: `1.2px solid ${INK}`,
           borderBottom: `1px solid ${INK}`,
           display: 'flex',
@@ -231,7 +240,7 @@ export function LayoutDRetroAscii({
           style={{
             flex: 1,
             minWidth: 0,
-            height: 156,
+            height: 144,
             background: '#FFFFFF',
             border: `1.1px solid ${INK}`,
             boxShadow: `3px 3px 0 ${INK}`,
@@ -242,7 +251,7 @@ export function LayoutDRetroAscii({
           <MacTitleBar title="QUOTATION // 正式报价单" />
           <div
             style={{
-              padding: '10px 14px 8px 14px',
+              padding: '8px 14px 6px 14px',
               flex: 1,
               display: 'flex',
               flexDirection: 'column',
@@ -287,7 +296,7 @@ export function LayoutDRetroAscii({
                     gridTemplateColumns: '52px 14px 1fr',
                     alignItems: 'baseline',
                     borderTop: `0.75px solid ${RULE}`,
-                    padding: '4.5px 0',
+                    padding: '3.5px 0',
                   }}
                 >
                   <span
@@ -321,12 +330,12 @@ export function LayoutDRetroAscii({
           </div>
         </div>
 
-        {/* Right: STRICTLY FIXED-SIZE (195 × 156) ASCII Art Window — 0px layout shift */}
+        {/* Right: STRICTLY FIXED-SIZE (195 × 144) ASCII Art Window — 0px layout shift */}
         <div
           data-testid="ascii-card-slot"
           style={{
             width: 195,
-            height: 156,
+            height: 144,
             flexShrink: 0,
             background: '#FFFFFF',
             border: `1.1px solid ${INK}`,
@@ -338,7 +347,7 @@ export function LayoutDRetroAscii({
           <MacTitleBar title={ascii.cardTitle || 'ASCII_01.TXT'} />
           <div
             style={{
-              padding: '6px 7px 4px 7px',
+              padding: '5px 7px 3px 7px',
               flex: 1,
               display: 'flex',
               flexDirection: 'column',
@@ -346,12 +355,12 @@ export function LayoutDRetroAscii({
               overflow: 'hidden',
             }}
           >
-            {/* Fixed inner ASCII art viewport (179 × 112) */}
+            {/* Fixed inner ASCII art viewport (179 × 101) */}
             <div
               data-testid="ascii-card-viewport"
               style={{
                 width: '100%',
-                height: 112,
+                height: 101,
                 border: `0.7px solid ${RULE}`,
                 background: '#FFFFFF',
                 display: 'flex',
@@ -359,7 +368,7 @@ export function LayoutDRetroAscii({
                 alignItems: 'center',
                 justifyContent: 'center',
                 overflow: 'hidden',
-                padding: '3px 2px',
+                padding: '2px 2px',
               }}
             >
               {cardLines.map((line, idx) => (
@@ -367,8 +376,8 @@ export function LayoutDRetroAscii({
                   key={`${idx}-${line.slice(0, 6)}`}
                   style={{
                     fontFamily: FONT_MONO,
-                    fontSize: 7.2,
-                    lineHeight: 1.26,
+                    fontSize: 6.8,
+                    lineHeight: 1.2,
                     whiteSpace: 'pre',
                     color: cardAccentSet.has(idx) ? ASCII_GREEN : INK,
                   }}
@@ -417,7 +426,7 @@ export function LayoutDRetroAscii({
       >
         <MacTitleBar title="ITEMS_LEDGER.CSV // 项目细则与报价" />
 
-        <div style={{ padding: '8px 14px 12px 14px' }}>
+        <div style={{ padding: '7px 14px 9px 14px' }}>
           {/* Column Header */}
           <div
             style={{
@@ -449,7 +458,7 @@ export function LayoutDRetroAscii({
                 gridTemplateColumns: '28px 48px 1fr 84px 96px',
                 alignItems: 'baseline',
                 borderTop: `0.75px solid ${INK}`,
-                padding: '9px 0',
+                padding: `${rowPadY}px 0`,
               }}
             >
               <span
@@ -511,19 +520,19 @@ export function LayoutDRetroAscii({
           <div
             style={{
               borderTop: `0.9px solid ${INK}`,
-              marginBottom: 10,
+              marginBottom: 7,
             }}
           />
 
-          {/* STRICTLY FIXED-SIZE Middle ASCII / Text Banner Slot (515 × 60px, 0px layout shift!) */}
+          {/* STRICTLY FIXED-SIZE Middle ASCII / Text Banner Slot (515 × 52px, 0px layout shift!) */}
           <div
             data-testid="ascii-banner-slot"
             style={{
               width: '100%',
-              height: 60,
+              height: 52,
               flexShrink: 0,
               overflow: 'hidden',
-              marginBottom: 12,
+              marginBottom: 8,
               border:
                 ascii.bannerMode === 'hidden'
                   ? '0.75px solid transparent'
@@ -758,7 +767,7 @@ export function LayoutDRetroAscii({
           <div
             style={{
               borderTop: `0.85px dashed ${INK}`,
-              paddingTop: 10,
+              paddingTop: 7,
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
@@ -803,14 +812,14 @@ export function LayoutDRetroAscii({
         }}
       >
         <MacTitleBar title="Notes // 报价声明与条款" />
-        <div style={{ display: 'flex', minHeight: 112 }}>
+        <div style={{ display: 'flex', minHeight: 92 }}>
           <div
             style={{
               flex: 1,
-              padding: '10px 14px',
+              padding: '7px 14px',
               display: 'flex',
               flexDirection: 'column',
-              gap: 5.5,
+              gap: compactRows ? 3.5 : 4.5,
             }}
           >
             {model.terms.map((term, idx) => (
@@ -819,8 +828,8 @@ export function LayoutDRetroAscii({
                 style={{
                   display: 'flex',
                   gap: 6,
-                  fontSize: 7.8,
-                  lineHeight: 1.48,
+                  fontSize: 7.7,
+                  lineHeight: 1.44,
                   color: INK_SUB,
                 }}
               >
@@ -915,7 +924,7 @@ export function LayoutDRetroAscii({
               boxShadow: `3px 3px 0 ${INK}`,
               display: 'flex',
               flexDirection: 'column',
-              minHeight: 108,
+              minHeight: 92,
             }}
           >
             <div
@@ -944,7 +953,7 @@ export function LayoutDRetroAscii({
             <div
               style={{
                 flex: 1,
-                padding: '10px 14px 8px 14px',
+                padding: '8px 14px 7px 14px',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
@@ -978,7 +987,7 @@ export function LayoutDRetroAscii({
             boxShadow: `3px 3px 0 ${INK}`,
             display: 'flex',
             flexDirection: 'column',
-            minHeight: 108,
+            minHeight: 92,
           }}
         >
           <div
@@ -1007,7 +1016,7 @@ export function LayoutDRetroAscii({
           <div
             style={{
               flex: 1,
-              padding: '10px 14px 8px 14px',
+              padding: '8px 14px 7px 14px',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
@@ -1048,7 +1057,7 @@ export function LayoutDRetroAscii({
               <img
                 src={assets.scriptDark}
                 alt="Howfrog"
-                style={{ height: 32, width: 'auto', display: 'block' }}
+                style={{ height: 27, width: 'auto', display: 'block' }}
               />
             </div>
             <div
@@ -1078,7 +1087,7 @@ export function LayoutDRetroAscii({
       {/* 6. Bottom Retro OS Technical Status Bar */}
       <div
         style={{
-          height: 22,
+          height: 20,
           border: `1px solid ${INK}`,
           padding: '0 10px',
           display: 'flex',

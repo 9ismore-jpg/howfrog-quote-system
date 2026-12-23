@@ -2572,6 +2572,7 @@ textarea {
   .preview-scroll {
     display: block !important;
     width: 595px !important;
+    min-height: 0 !important;
     height: auto !important;
     overflow: visible !important;
     padding: 0 !important;
@@ -2587,6 +2588,13 @@ textarea {
     margin: 0 !important;
   }
 
+  .sheet-frame[data-print-fit='single'] {
+    height: 842px !important;
+    max-height: 842px !important;
+    overflow: hidden !important;
+    background: var(--print-outer-bg, transparent) !important;
+  }
+
   .sheet-scaler {
     position: static !important;
     transform: none !important;
@@ -2595,9 +2603,19 @@ textarea {
     margin: 0 !important;
   }
 
+  .sheet-frame[data-print-fit='single'] .sheet-scaler {
+    transform: scale(var(--print-scale, 1)) !important;
+    transform-origin: top center !important;
+  }
+
   .a4-sheet {
     width: 595px !important;
     min-height: 842px !important;
+    box-sizing: border-box !important;
+  }
+
+  .sheet-frame[data-print-fit='multi'] .a4-sheet {
+    overflow: visible !important;
   }
 
   .vintage-photo-layer,

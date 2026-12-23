@@ -73,26 +73,34 @@ export function LayoutAReceipt({ model, assets, theme }: QuoteTemplateProps) {
   )
 
   const isItems = model.mode === 'items'
-  const rowPadV = isItems ? (model.rows.length > 4 ? 10 : 18) : 11
+  const compact = !isItems || model.rows.length >= 4
+  const rowPadV = isItems
+    ? model.rows.length >= 5
+      ? 6
+      : model.rows.length === 4
+        ? 9
+        : model.rows.length === 3
+          ? 12
+          : 15
+    : 7
 
   return (
     <div
-      className="a4-sheet"
+      className="a4-sheet a4-layout-a"
       data-template="v2-layout-a"
       data-theme={theme}
       style={{
         background: outerBg,
-        padding: '26px 40px',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'center',
+        padding: '22px 40px',
+        display: 'block',
         fontFamily: 'var(--hf-sans)',
       }}
     >
       <div
         style={{
           width: 515,
-          minHeight: 790,
+          minHeight: 798,
+          margin: '0 auto',
           display: 'flex',
           flexDirection: 'column',
         }}
@@ -112,7 +120,7 @@ export function LayoutAReceipt({ model, assets, theme }: QuoteTemplateProps) {
             width: 515,
             flex: 1,
             background: paperBg,
-            padding: '34px 33px 28px 33px',
+            padding: compact ? '22px 33px 20px 33px' : '28px 33px 24px 33px',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between',
@@ -125,7 +133,7 @@ export function LayoutAReceipt({ model, assets, theme }: QuoteTemplateProps) {
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                marginBottom: 28,
+                marginBottom: compact ? 16 : 22,
               }}
             >
               <div
@@ -136,7 +144,7 @@ export function LayoutAReceipt({ model, assets, theme }: QuoteTemplateProps) {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  marginBottom: 10,
+                  marginBottom: compact ? 7 : 10,
                   flexShrink: 0,
                 }}
               >
@@ -165,8 +173,8 @@ export function LayoutAReceipt({ model, assets, theme }: QuoteTemplateProps) {
               style={{
                 borderTop: `1px dashed ${rule}`,
                 borderBottom: `1px dashed ${rule}`,
-                padding: '14px 0',
-                marginBottom: 22,
+                padding: compact ? '10px 0' : '12px 0',
+                marginBottom: compact ? 14 : 18,
               }}
             >
               <div
@@ -425,7 +433,7 @@ export function LayoutAReceipt({ model, assets, theme }: QuoteTemplateProps) {
             <div
               style={{
                 borderTop: `1px dashed ${ruleStrong}`,
-                paddingTop: 14,
+                paddingTop: compact ? 10 : 12,
                 marginTop: 4,
               }}
             >
@@ -593,13 +601,13 @@ export function LayoutAReceipt({ model, assets, theme }: QuoteTemplateProps) {
           </div>
 
           {/* Terms & Minimal Sign-Off Footer */}
-          <div style={{ marginTop: 20 }}>
+          <div style={{ marginTop: compact ? 12 : 14 }}>
             {model.terms.length > 0 ? (
               <div
                 style={{
                   borderTop: `1px dashed ${rule}`,
-                  paddingTop: 16,
-                  marginBottom: 20,
+                  paddingTop: compact ? 10 : 14,
+                  marginBottom: compact ? 12 : 16,
                 }}
               >
                 <div
@@ -609,7 +617,7 @@ export function LayoutAReceipt({ model, assets, theme }: QuoteTemplateProps) {
                     fontWeight: 700,
                     letterSpacing: '0.1em',
                     color: fgMuted,
-                    marginBottom: 10,
+                    marginBottom: compact ? 6 : 8,
                   }}
                 >
                   TERMS &amp; CONDITIONS · 报价声明与条款
@@ -621,9 +629,9 @@ export function LayoutAReceipt({ model, assets, theme }: QuoteTemplateProps) {
                       style={{
                         display: 'flex',
                         alignItems: 'flex-start',
-                        marginBottom: 6,
+                        marginBottom: compact ? 4 : 5,
                         fontSize: 7.9,
-                        lineHeight: 1.5,
+                        lineHeight: compact ? 1.44 : 1.48,
                         color: fgSub,
                       }}
                     >
@@ -655,7 +663,7 @@ export function LayoutAReceipt({ model, assets, theme }: QuoteTemplateProps) {
             <div
               style={{
                 borderTop: `1px dashed ${rule}`,
-                paddingTop: 16,
+                paddingTop: compact ? 11 : 14,
                 display: 'flex',
                 justifyContent: model.showClientSign
                   ? 'space-between'
@@ -671,7 +679,7 @@ export function LayoutAReceipt({ model, assets, theme }: QuoteTemplateProps) {
                       fontSize: 7.8,
                       color: fgMuted,
                       letterSpacing: '0.06em',
-                      marginBottom: 22,
+                      marginBottom: compact ? 16 : 20,
                     }}
                   >
                     CLIENT APPROVAL / 甲方确认签章

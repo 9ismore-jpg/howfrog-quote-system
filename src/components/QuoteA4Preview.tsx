@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   getTemplateById,
   resolveBrandAssets,
@@ -10,8 +10,52 @@ type ZoomMode = 'fit' | '0.8' | '1' | '1.25' | '1.5'
 
 const SHEET_BASE_WIDTH = 595
 const SHEET_DEFAULT_HEIGHT = 842
+const SINGLE_PAGE_AUTOFIT_MAX_HEIGHT = 1200
 const FIT_MIN_SCALE = 0.45
 const FIT_MAX_SCALE = 2.4
+
+function resolvePrintOuterBg(templateId: string): string {
+  switch (templateId) {
+    case 'v2-a-light':
+      return '#E7E7E2'
+    case 'v2-a-dark':
+      return '#070707'
+    case 'v2-b-light':
+      return '#F8F9F5'
+    case 'v2-b-dark':
+      return '#0C0C0B'
+    default:
+      return '#FFFFFF'
+  }
+}
+
+function measureUnscaledSheetHeight(scalerEl: HTMLDivElement | null): number {
+  if (!scalerEl) return SHEET_DEFAULT_HEIGHT
+  const sheetEl = scalerEl.querySelector<HTMLElement>('.a4-sheet')
+  const target = sheetEl ?? scalerEl
+
+  let appliedScale = 1
+  if (typeof window !== 'undefined') {
+    const transform = window.getComputedStyle(scalerEl).transform
+    if (transform && transform !== 'none') {
+      const match = transform.match(/matrix\(([^,]+),/)
+      const parsed = match ? Number(match[1]) : 1
+      if (Number.isFinite(parsed) && parsed > 0.05) {
+        appliedScale = parsed
+      }
+    }
+  }
+
+  const rectHeight = target.getBoundingClientRect().height
+  const unscaledRectHeight =
+    rectHeight > 0 ? rectHeight / appliedScale : target.offsetHeight
+  return Math.max(
+    SHEET_DEFAULT_HEIGHT,
+    target.offsetHeight,
+    target.scrollHeight,
+    Math.ceil(unscaledRectHeight - 0.05),
+  )
+}
 
 export function QuoteA4Preview({
   templateId,
@@ -38,8 +82,7 @@ export function QuoteA4Preview({
 
   useEffect(() => {
     const computeScale = () => {
-      const measuredHeight =
-        sheetRef.current?.offsetHeight || SHEET_DEFAULT_HEIGHT
+      const measuredHeight = measureUnscaledSheetHeight(sheetRef.current)
       setSheetHeight(measuredHeight)
 
       if (zoomMode !== 'fit') {
@@ -65,9 +108,11 @@ export function QuoteA4Preview({
     }
 
     window.addEventListener('resize', computeScale)
+    window.addEventListener('beforeprint', computeScale)
     return () => {
       observer?.disconnect()
       window.removeEventListener('resize', computeScale)
+      window.removeEventListener('beforeprint', computeScale)
     }
   }, [zoomMode, templateId, model])
 
@@ -75,6 +120,18 @@ export function QuoteA4Preview({
   const zoomPercent = Math.round(scale * 100)
   const scaledWidth = Math.round(SHEET_BASE_WIDTH * scale)
   const scaledHeight = Math.round(sheetHeight * scale)
+  const printFitMode =
+    sheetHeight <= SINGLE_PAGE_AUTOFIT_MAX_HEIGHT ? 'single' : 'multi'
+  const printScale =
+    printFitMode === 'single' && sheetHeight > SHEET_DEFAULT_HEIGHT
+      ? Number((SHEET_DEFAULT_HEIGHT / sheetHeight).toFixed(4))
+      : 1
+  const frameStyle = {
+    width: `${scaledWidth}px`,
+    height: `${scaledHeight}px`,
+    '--print-scale': String(printScale),
+    '--print-outer-bg': resolvePrintOuterBg(template.id),
+  } as CSSProperties
 
   return (
     <section className="preview-stage" aria-label="报价单 A4 实时预览">
@@ -113,10 +170,8 @@ export function QuoteA4Preview({
         <div
           className="sheet-frame"
           data-testid="preview-sheet-frame"
-          style={{
-            width: `${scaledWidth}px`,
-            height: `${scaledHeight}px`,
-          }}
+          data-print-fit={printFitMode}
+          style={frameStyle}
         >
           <div
             ref={sheetRef}

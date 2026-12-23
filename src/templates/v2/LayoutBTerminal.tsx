@@ -25,16 +25,25 @@ export function LayoutBTerminal({ model, assets, theme }: QuoteTemplateProps) {
   )
 
   const isItems = model.mode === 'items'
-  const rowGap = isItems ? (model.rows.length > 4 ? 12 : 22) : 14
+  const compact = !isItems || model.rows.length >= 4
+  const rowGap = isItems
+    ? model.rows.length >= 5
+      ? 8
+      : model.rows.length === 4
+        ? 11
+        : model.rows.length === 3
+          ? 15
+          : 20
+    : 9
 
   return (
     <div
-      className="a4-sheet"
+      className="a4-sheet a4-layout-b"
       data-template="v2-layout-b"
       data-theme={theme}
       style={{
         background: bg,
-        padding: '44px 48px 38px 48px',
+        padding: compact ? '30px 48px 26px 48px' : '40px 48px 34px 48px',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
@@ -60,7 +69,7 @@ export function LayoutBTerminal({ model, assets, theme }: QuoteTemplateProps) {
             display: 'flex',
             alignItems: 'center',
             gap: 12,
-            marginBottom: 26,
+            marginBottom: compact ? 16 : 24,
           }}
         >
           <div
@@ -105,7 +114,7 @@ export function LayoutBTerminal({ model, assets, theme }: QuoteTemplateProps) {
             letterSpacing: '0.12em',
             color: fg,
             fontWeight: 600,
-            marginBottom: 24,
+            marginBottom: compact ? 16 : 22,
             whiteSpace: 'nowrap',
           }}
         >
@@ -140,8 +149,8 @@ export function LayoutBTerminal({ model, assets, theme }: QuoteTemplateProps) {
             justifyContent: 'space-between',
             gap: 20,
             fontSize: 9.5,
-            lineHeight: 1.9,
-            marginBottom: 20,
+            lineHeight: compact ? 1.75 : 1.9,
+            marginBottom: compact ? 14 : 18,
           }}
         >
           <div style={{ width: 236, flexShrink: 0 }}>
@@ -221,7 +230,7 @@ export function LayoutBTerminal({ model, assets, theme }: QuoteTemplateProps) {
             color: fgMuted,
             overflow: 'hidden',
             whiteSpace: 'nowrap',
-            marginBottom: 24,
+            marginBottom: compact ? 14 : 20,
           }}
         >
           {'*'.repeat(92)}
@@ -235,7 +244,7 @@ export function LayoutBTerminal({ model, assets, theme }: QuoteTemplateProps) {
             fontSize: 8.5,
             letterSpacing: '0.08em',
             color: fgMuted,
-            marginBottom: 16,
+            marginBottom: compact ? 10 : 14,
           }}
         >
           <span>NO.   ITEM / 制作细则</span>
@@ -243,7 +252,7 @@ export function LayoutBTerminal({ model, assets, theme }: QuoteTemplateProps) {
         </div>
 
         {/* Dotted Leader Rows */}
-        <div style={{ marginBottom: 18 }}>
+        <div style={{ marginBottom: compact ? 10 : 16 }}>
           {model.rows.map((row) => (
             <div key={row.id} style={{ marginBottom: rowGap }}>
               <div
@@ -498,13 +507,13 @@ export function LayoutBTerminal({ model, assets, theme }: QuoteTemplateProps) {
       </div>
 
       {/* Terms & Sign-Off */}
-      <div style={{ marginTop: 20 }}>
+      <div style={{ marginTop: compact ? 12 : 16 }}>
         {model.terms.length > 0 ? (
           <div
             style={{
               borderTop: `1px solid ${lineColor}`,
-              paddingTop: 18,
-              marginBottom: 24,
+              paddingTop: compact ? 12 : 16,
+              marginBottom: compact ? 14 : 20,
             }}
           >
             <div
@@ -513,7 +522,7 @@ export function LayoutBTerminal({ model, assets, theme }: QuoteTemplateProps) {
                 fontWeight: 700,
                 color: fgMuted,
                 letterSpacing: '0.08em',
-                marginBottom: 11,
+                marginBottom: compact ? 7 : 10,
               }}
             >
               // TERMS &amp; CONDITIONS · 报价声明与条款
@@ -525,9 +534,9 @@ export function LayoutBTerminal({ model, assets, theme }: QuoteTemplateProps) {
                   style={{
                     display: 'flex',
                     alignItems: 'flex-start',
-                    marginBottom: 6.5,
+                    marginBottom: compact ? 4.5 : 6,
                     fontSize: 8.4,
-                    lineHeight: 1.52,
+                    lineHeight: compact ? 1.44 : 1.5,
                     color: fgSub,
                   }}
                 >
@@ -559,7 +568,7 @@ export function LayoutBTerminal({ model, assets, theme }: QuoteTemplateProps) {
         <div
           style={{
             borderTop: `1px solid ${lineColor}`,
-            paddingTop: 16,
+            paddingTop: compact ? 11 : 14,
             display: 'flex',
             justifyContent: model.showClientSign ? 'space-between' : 'flex-end',
             alignItems: 'flex-end',
@@ -572,7 +581,7 @@ export function LayoutBTerminal({ model, assets, theme }: QuoteTemplateProps) {
                   fontSize: 7.8,
                   color: fgMuted,
                   letterSpacing: '0.06em',
-                  marginBottom: 22,
+                  marginBottom: compact ? 15 : 20,
                 }}
               >
                 // CLIENT APPROVAL · 甲方确认签章
