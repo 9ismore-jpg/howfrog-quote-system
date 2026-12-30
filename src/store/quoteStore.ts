@@ -79,7 +79,7 @@ interface QuoteStore {
   addTerm: () => void
   updateTerm: (termId: string, patch: Partial<QuoteTerm>) => void
   removeTerm: (termId: string) => void
-  resetTerms: () => void
+  resetTerms: (brandMode?: 'howfrog' | 'text-only') => void
   undo: () => void
   redo: () => void
   setSaveState: (saveState: SaveState, savedAt?: string) => void
@@ -639,11 +639,11 @@ export const useQuoteStore = create<QuoteStore>((set) => ({
       }
     }),
 
-  resetTerms: () =>
+  resetTerms: (brandMode = 'howfrog') =>
     set((state) => ({
       quote: withSyncedTotals({
         ...state.quote,
-        terms: createDefaultTerms(),
+        terms: createDefaultTerms(brandMode),
       }),
       past: [...state.past, cloneQuote(state.quote)].slice(-HISTORY_LIMIT),
       future: [],

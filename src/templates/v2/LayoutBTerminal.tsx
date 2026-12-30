@@ -25,6 +25,7 @@ export function LayoutBTerminal({ model, assets, theme }: QuoteTemplateProps) {
   )
 
   const isItems = model.mode === 'items'
+  const showHowfrogBrand = model.brandMode !== 'text-only'
   const compact = !isItems || model.rows.length >= 4
   const rowGap = isItems
     ? model.rows.length >= 5
@@ -63,45 +64,67 @@ export function LayoutBTerminal({ model, assets, theme }: QuoteTemplateProps) {
       />
 
       <div>
-        {/* Pure Logo Row (Fixed slot box guarantees zero layout shift) */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 12,
-            marginBottom: compact ? 16 : 24,
-          }}
-        >
+        {/* Brand Row: HOWFROG Logo for owner/invited; crisp monospace company heading for external */}
+        {showHowfrogBrand ? (
           <div
-            data-testid="header-logo-slot"
             style={{
-              width: 46,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+              marginBottom: compact ? 16 : 24,
+            }}
+          >
+            <div
+              data-testid="header-logo-slot"
+              style={{
+                width: 46,
+                height: 28,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <img
+                src={headerMarkUrl}
+                alt="HOWFROG"
+                style={{
+                  maxWidth: '100%',
+                  maxHeight: '100%',
+                  width: 'auto',
+                  height: 'auto',
+                  display: 'block',
+                  objectFit: 'contain',
+                }}
+              />
+            </div>
+            <img
+              src={wmImg}
+              alt="HOWFROG"
+              style={{ height: 14, width: 'auto', display: 'block' }}
+            />
+          </div>
+        ) : model.issuerName.trim() ? (
+          <div
+            data-testid="external-header-title"
+            style={{
               height: 28,
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
+              marginBottom: compact ? 14 : 20,
+              fontSize: 13.5,
+              fontWeight: 700,
+              letterSpacing: '0.08em',
+              color: fg,
+              fontFamily: 'var(--hf-sans)',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
             }}
           >
-            <img
-              src={headerMarkUrl}
-              alt="HOWFROG"
-              style={{
-                maxWidth: '100%',
-                maxHeight: '100%',
-                width: 'auto',
-                height: 'auto',
-                display: 'block',
-                objectFit: 'contain',
-              }}
-            />
+            {model.issuerName.trim()}
           </div>
-          <img
-            src={wmImg}
-            alt="HOWFROG"
-            style={{ height: 14, width: 'auto', display: 'block' }}
-          />
-        </div>
+        ) : null}
 
         {/* Asterisk Banner */}
         <div
@@ -619,35 +642,45 @@ export function LayoutBTerminal({ model, assets, theme }: QuoteTemplateProps) {
                 fontSize: 8.5,
                 color: fgMuted,
                 letterSpacing: '0.12em',
-                marginBottom: 4,
+                marginBottom: showHowfrogBrand ? 4 : 8,
                 fontFamily: 'var(--hf-sans)',
               }}
             >
               报价方
             </div>
-            <img
-              src={scImg}
-              alt="Howfrog"
-              style={{
-                height: 23,
-                width: 'auto',
-                display: 'block',
-                marginBottom: model.issuerName ? 5 : 0,
-              }}
-            />
-            {model.issuerName ? (
+            {showHowfrogBrand ? (
+              <img
+                src={scImg}
+                alt="Howfrog"
+                style={{
+                  height: 23,
+                  width: 'auto',
+                  display: 'block',
+                  marginBottom: model.issuerName ? 5 : 0,
+                }}
+              />
+            ) : !model.issuerName.trim() ? (
+              <div
+                style={{
+                  width: 150,
+                  borderBottom: `1px dashed ${fgMuted}`,
+                  height: 16,
+                }}
+              />
+            ) : null}
+            {model.issuerName.trim() ? (
               <div
                 data-testid="issuer-company-name"
                 style={{
-                  fontSize: 8.2,
-                  fontWeight: 500,
-                  color: fgSub,
+                  fontSize: showHowfrogBrand ? 8.2 : 9.8,
+                  fontWeight: showHowfrogBrand ? 500 : 600,
+                  color: showHowfrogBrand ? fgSub : fg,
                   letterSpacing: '0.02em',
                   lineHeight: 1.35,
                   fontFamily: 'var(--hf-sans)',
                 }}
               >
-                {model.issuerName}
+                {model.issuerName.trim()}
               </div>
             ) : null}
           </div>

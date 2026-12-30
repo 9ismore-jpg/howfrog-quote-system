@@ -47,6 +47,8 @@ export interface CreateDefaultQuoteOptions {
   projectName?: string
   customerName?: string
   quoteNumber?: string
+  brandMode?: 'howfrog' | 'text-only'
+  issuerName?: string
 }
 
 export function deriveNextIterationNumber(
@@ -112,6 +114,9 @@ export function createDefaultQuote(
   const quoteDate = localDateString(now)
   const validUntil = addWorkdays(quoteDate, 3)
   const timestamp = now.toISOString()
+  const brandMode = options.brandMode ?? 'howfrog'
+  const isExternal = brandMode === 'text-only'
+  const defaultPrefix = isExternal ? 'QT' : 'HF'
 
   return {
     schemaVersion: 1,
@@ -124,19 +129,39 @@ export function createDefaultQuote(
     headerLogoStyle: DEFAULT_HEADER_LOGO_STYLE,
     headerLogoColor: DEFAULT_HEADER_LOGO_COLOR,
     showClientSign: true,
+    ...(isExternal
+      ? {
+          retroAscii: {
+            cardPreset: 'floppy' as const,
+            customCardAscii: '',
+            cardTitle: 'DISK_35.ASC',
+            cardFooterLeft: '1.44MB // HD',
+            bannerMode: 'wave' as const,
+            bannerText: '',
+          },
+        }
+      : {}),
     metadata: {
-      projectName: options.projectName ?? '动态影像与视觉海报制作',
+      projectName:
+        options.projectName ??
+        (isExternal ? '新项目报价单' : '动态影像与视觉海报制作'),
       customerName: options.customerName ?? '待填写客户名称',
-      issuerName: DEFAULT_ISSUER_NAME,
+      issuerName:
+        options.issuerName !== undefined
+          ? options.issuerName
+          : isExternal
+            ? ''
+            : DEFAULT_ISSUER_NAME,
       quoteNumber:
-        options.quoteNumber ?? `HF-${quoteDate.replaceAll('-', '')}-001`,
+        options.quoteNumber ??
+        `${defaultPrefix}-${quoteDate.replaceAll('-', '')}-001`,
       quoteDate,
       validUntil,
       validLabel: `3 个工作日（至 ${validUntil}）`,
       currency: 'CNY',
       notes: '',
     },
-    totalCents: 4_000_000,
+    totalCents: isExternal ? 1_010_000 : 4_000_000,
     moneyBasis: 'tax-inclusive',
     taxRateBps: 100,
     phaseWeights: {
@@ -147,8 +172,8 @@ export function createDefaultQuote(
     creativeBias: 0,
     compensationScope: 'all',
     roundingUnitYuan: 1,
-    lineItems: createDefaultLineItems(),
-    terms: createDefaultTerms(),
+    lineItems: createDefaultLineItems(brandMode),
+    terms: createDefaultTerms(brandMode),
     categories: [
       category('前期策划方案', 'early', 100, 0.9, [
         item('需求分析与沟通', 25),

@@ -75,6 +75,7 @@ export function LayoutCVintageLedger({
     import.meta.env.BASE_URL,
   )
 
+  const showHowfrogBrand = model.brandMode !== 'text-only'
   const minRows = 8
   const emptyRowCount = Math.max(0, minRows - model.rows.length)
   const photo = model.photoOverlay
@@ -1017,7 +1018,7 @@ export function LayoutCVintageLedger({
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 3.5,
-                paddingRight: 58,
+                paddingRight: showHowfrogBrand ? 58 : 0,
               }}
             >
               {model.terms.map((term, idx) => (
@@ -1051,33 +1052,35 @@ export function LayoutCVintageLedger({
               ))}
             </div>
 
-            {/* Brand Mark directly above divider & '报价方' */}
-            <div
-              data-testid="header-logo-slot"
-              style={{
-                position: 'absolute',
-                right: 0,
-                bottom: 8,
-                width: 48,
-                height: 25,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'flex-end',
-              }}
-            >
-              <img
-                src={headerLogoSrc}
-                alt="HOWFROG"
+            {/* Brand Mark directly above divider & '报价方' (owner/invited only) */}
+            {showHowfrogBrand && (
+              <div
+                data-testid="header-logo-slot"
                 style={{
-                  maxWidth: '100%',
-                  maxHeight: '100%',
-                  width: 'auto',
-                  height: 'auto',
-                  objectFit: 'contain',
-                  display: 'block',
+                  position: 'absolute',
+                  right: 0,
+                  bottom: 8,
+                  width: 48,
+                  height: 25,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'flex-end',
                 }}
-              />
-            </div>
+              >
+                <img
+                  src={headerLogoSrc}
+                  alt="HOWFROG"
+                  style={{
+                    maxWidth: '100%',
+                    maxHeight: '100%',
+                    width: 'auto',
+                    height: 'auto',
+                    objectFit: 'contain',
+                    display: 'block',
+                  }}
+                />
+              </div>
+            )}
           </div>
 
           {/* Bottom Sign-Off & Legal Issuer */}
@@ -1116,30 +1119,41 @@ export function LayoutCVintageLedger({
             )}
 
             <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: 8.5, color: RED, marginBottom: 4 }}>
+              <div style={{ fontSize: 8.5, color: RED, marginBottom: showHowfrogBrand ? 4 : 10 }}>
                 报价方
               </div>
-              <img
-                src={assets.scriptDark}
-                alt="Howfrog"
-                style={{
-                  height: 32,
-                  width: 'auto',
-                  display: 'inline-block',
-                  marginBottom: 4,
-                }}
-              />
+              {showHowfrogBrand ? (
+                <img
+                  src={assets.scriptDark}
+                  alt="Howfrog"
+                  style={{
+                    height: 32,
+                    width: 'auto',
+                    display: 'inline-block',
+                    marginBottom: 4,
+                  }}
+                />
+              ) : !model.issuerName.trim() ? (
+                <div
+                  style={{
+                    width: 148,
+                    borderBottom: `0.8px solid ${INK}`,
+                    height: 16,
+                    marginLeft: 'auto',
+                  }}
+                />
+              ) : null}
               {model.issuerName.trim() && (
                 <div
                   data-testid="issuer-company-name"
                   style={{
-                    fontSize: 8.5,
+                    fontSize: showHowfrogBrand ? 8.5 : 10,
                     fontWeight: 600,
                     color: INK,
                     letterSpacing: '0.02em',
                   }}
                 >
-                  {model.issuerName}
+                  {model.issuerName.trim()}
                 </div>
               )}
             </div>
@@ -1190,7 +1204,7 @@ export function LayoutCVintageLedger({
               letterSpacing: '0.2em',
             }}
           >
-            万得好蛙制表
+            {showHowfrogBrand ? '万得好蛙制表' : '正式报价联单'}
           </div>
         </div>
       </div>

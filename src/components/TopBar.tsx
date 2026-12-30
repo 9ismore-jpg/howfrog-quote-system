@@ -9,12 +9,16 @@ import {
   FolderPlus,
   History,
   Lock,
+  LogOut,
   Redo2,
   Save,
+  Shield,
   Undo2,
   Upload,
+  UserCircle2,
 } from 'lucide-react'
 import type { RefObject } from 'react'
+import type { AuthUser } from '../lib/cloudApi'
 import { formatDateTime } from '../lib/format'
 import {
   QUOTE_TEMPLATES,
@@ -47,6 +51,8 @@ export function TopBar({
   onExportPdf,
   onLock,
   exportDisabled,
+  user,
+  onOpenAccount,
 }: {
   folderName: string
   folderQuoteCount: number
@@ -72,13 +78,18 @@ export function TopBar({
   onExportPdf: () => void
   onLock: () => void
   exportDisabled: boolean
+  user?: AuthUser | null
+  onOpenAccount?: () => void
 }) {
   const assets = resolveBrandAssets(import.meta.env.BASE_URL)
+  const showHowfrogBrand = !user || user.canUseHowfrogBrand
   const saveLabel =
     saveState === 'saving'
-      ? '正在保存'
+      ? user
+        ? '同步云端中'
+        : '正在保存'
       : saveState === 'saved' && lastSavedAt
-        ? `已保存 ${formatDateTime(lastSavedAt)}`
+        ? `${user ? '已同步' : '已保存'} ${formatDateTime(lastSavedAt)}`
         : saveState === 'error'
           ? '保存失败'
           : '尚未保存'
@@ -86,18 +97,24 @@ export function TopBar({
   return (
     <header className="top-bar">
       <div className="brand-lockup">
-        <div className="brand-logos">
-          <img
-            src={assets.markLime}
-            alt="HOWFROG"
-            className="brand-mark-img"
-          />
-          <img
-            src={assets.wordmarkWhite}
-            alt="HOWFROG"
-            className="brand-wm-img"
-          />
-        </div>
+        {showHowfrogBrand ? (
+          <div className="brand-logos">
+            <img
+              src={assets.markLime}
+              alt="HOWFROG"
+              className="brand-mark-img"
+            />
+            <img
+              src={assets.wordmarkWhite}
+              alt="HOWFROG"
+              className="brand-wm-img"
+            />
+          </div>
+        ) : (
+          <div className="brand-neutral-badge" data-testid="neutral-topbar-brand">
+            QUOTE STUDIO
+          </div>
+        )}
         <button
           type="button"
           className="brand-text brand-context-btn"
@@ -214,11 +231,27 @@ export function TopBar({
             <FileDown size={14} />
             导出 PDF
           </button>
+          {user && onOpenAccount && (
+            <button
+              type="button"
+              className="button button-secondary button-sm account-pill-btn"
+              data-testid="open-account-btn"
+              title="账号设置、备份迁移与邀请码管理"
+              onClick={onOpenAccount}
+            >
+              {user.role === 'owner' ? (
+                <Shield size={13} />
+              ) : (
+                <UserCircle2 size={13} />
+              )}
+              <span>{user.role === 'owner' ? '后台 / 账号' : user.displayName}</span>
+            </button>
+          )}
           <IconButton
-            label="锁定系统（需重新输入密码）"
+            label={user ? '退出登录' : '锁定系统（需重新输入密码）'}
             onClick={onLock}
           >
-            <Lock size={14} />
+            {user ? <LogOut size={14} /> : <Lock size={14} />}
           </IconButton>
         </div>
       </nav>

@@ -8,11 +8,16 @@ import {
 
 export function RetroAsciiPanel({
   config,
+  canUseHowfrogBrand = true,
   onChange,
 }: {
   config: RetroAsciiConfig
+  canUseHowfrogBrand?: boolean
   onChange: (patch: Partial<RetroAsciiConfig>) => void
 }) {
+  const visiblePresets = canUseHowfrogBrand
+    ? ASCII_CARD_PRESETS
+    : ASCII_CARD_PRESETS.filter((preset) => preset.id !== 'frog')
   const selectCardPreset = (presetId: AsciiCardPresetId) => {
     if (presetId === 'custom') {
       onChange({ cardPreset: 'custom' })
@@ -62,7 +67,7 @@ export function RetroAsciiPanel({
           role="group"
           aria-label="右上角 ASCII 图案选择"
         >
-          {ASCII_CARD_PRESETS.map((preset) => (
+          {visiblePresets.map((preset) => (
             <button
               key={preset.id}
               type="button"

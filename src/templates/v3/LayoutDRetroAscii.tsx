@@ -95,8 +95,19 @@ export function LayoutDRetroAscii({
   assets,
   theme,
 }: QuoteTemplateProps) {
+  const showHowfrogBrand = model.brandMode !== 'text-only'
   const ascii = model.retroAscii
-  const preset = getAsciiCardPreset(ascii.cardPreset)
+  const effectiveCardPreset =
+    !showHowfrogBrand && ascii.cardPreset === 'frog'
+      ? 'floppy'
+      : ascii.cardPreset
+  const preset = getAsciiCardPreset(effectiveCardPreset)
+  const effectiveCardTitle =
+    !showHowfrogBrand &&
+    ascii.cardPreset === 'frog' &&
+    ascii.cardTitle.toUpperCase().includes('HOWFROG')
+      ? preset.defaultTitle
+      : ascii.cardTitle || 'ASCII_01.TXT'
   const headerLogoSrc = resolveHeaderLogoUrl(
     model.headerLogoStyle,
     model.headerLogoColor,
@@ -105,19 +116,24 @@ export function LayoutDRetroAscii({
   )
 
   const cardLines = useMemo(() => {
-    if (ascii.cardPreset === 'custom') {
+    if (effectiveCardPreset === 'custom') {
       const split = ascii.customCardAscii.replace(/\r\n/g, '\n').split('\n')
       return split.slice(0, 14)
     }
+    if (!showHowfrogBrand) {
+      return preset.lines.map((line) =>
+        line.replace('HOWFROG.SYS', 'STUDIO.SYS '),
+      )
+    }
     return preset.lines
-  }, [ascii.cardPreset, ascii.customCardAscii, preset.lines])
+  }, [effectiveCardPreset, ascii.customCardAscii, preset.lines, showHowfrogBrand])
 
   const cardAccentSet = useMemo(
     () =>
-      ascii.cardPreset === 'custom'
+      effectiveCardPreset === 'custom'
         ? new Set<number>()
         : new Set<number>(preset.accentRows ?? []),
-    [ascii.cardPreset, preset.accentRows],
+    [effectiveCardPreset, preset.accentRows],
   )
 
   const waveLines = useMemo(() => generateDualPoleAsciiWave(108, 7), [])
@@ -178,11 +194,30 @@ export function LayoutDRetroAscii({
           >
             +
           </span>
-          <img
-            src={assets.wordmarkDark}
-            alt="HOWFROG"
-            style={{ height: 10.5, width: 'auto', display: 'block' }}
-          />
+          {showHowfrogBrand ? (
+            <img
+              src={assets.wordmarkDark}
+              alt="HOWFROG"
+              style={{ height: 10.5, width: 'auto', display: 'block' }}
+            />
+          ) : (
+            <span
+              data-testid="external-header-title"
+              style={{
+                fontFamily: FONT_SANS,
+                fontSize: 9.5,
+                fontWeight: 700,
+                letterSpacing: '0.06em',
+                color: INK,
+                maxWidth: 210,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {model.issuerName.trim() || 'QUOTATION'}
+            </span>
+          )}
           <span
             style={{
               width: 5,
@@ -344,7 +379,7 @@ export function LayoutDRetroAscii({
             flexDirection: 'column',
           }}
         >
-          <MacTitleBar title={ascii.cardTitle || 'ASCII_01.TXT'} />
+          <MacTitleBar title={effectiveCardTitle} />
           <div
             style={{
               padding: '5px 7px 3px 7px',
@@ -1022,64 +1057,117 @@ export function LayoutDRetroAscii({
               justifyContent: 'space-between',
             }}
           >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 10,
-              }}
-            >
-              <div
-                data-testid="header-logo-slot"
-                style={{
-                  width: 44,
-                  height: 24,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'flex-start',
-                  flexShrink: 0,
-                }}
-              >
-                <img
-                  src={headerLogoSrc}
-                  alt="HOWFROG"
-                  style={{
-                    maxWidth: '100%',
-                    maxHeight: '100%',
-                    width: 'auto',
-                    height: 'auto',
-                    objectFit: 'contain',
-                    display: 'block',
-                  }}
-                />
-              </div>
-              <img
-                src={assets.scriptDark}
-                alt="Howfrog"
-                style={{ height: 27, width: 'auto', display: 'block' }}
-              />
-            </div>
-            <div
-              style={{
-                borderTop: `0.75px solid ${RULE}`,
-                paddingTop: 5,
-                textAlign: 'right',
-              }}
-            >
-              {model.issuerName.trim() && (
+            {showHowfrogBrand ? (
+              <>
                 <div
-                  data-testid="issuer-company-name"
                   style={{
-                    fontSize: 8.6,
-                    fontWeight: 600,
-                    color: INK,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
                   }}
                 >
-                  {model.issuerName}
+                  <div
+                    data-testid="header-logo-slot"
+                    style={{
+                      width: 44,
+                      height: 24,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'flex-start',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <img
+                      src={headerLogoSrc}
+                      alt="HOWFROG"
+                      style={{
+                        maxWidth: '100%',
+                        maxHeight: '100%',
+                        width: 'auto',
+                        height: 'auto',
+                        objectFit: 'contain',
+                        display: 'block',
+                      }}
+                    />
+                  </div>
+                  <img
+                    src={assets.scriptDark}
+                    alt="Howfrog"
+                    style={{ height: 27, width: 'auto', display: 'block' }}
+                  />
                 </div>
-              )}
-            </div>
+                <div
+                  style={{
+                    borderTop: `0.75px solid ${RULE}`,
+                    paddingTop: 5,
+                    textAlign: 'right',
+                  }}
+                >
+                  {model.issuerName.trim() && (
+                    <div
+                      data-testid="issuer-company-name"
+                      style={{
+                        fontSize: 8.6,
+                        fontWeight: 600,
+                        color: INK,
+                      }}
+                    >
+                      {model.issuerName}
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <div
+                  style={{
+                    flex: 1,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'flex-end',
+                  }}
+                >
+                  {model.issuerName.trim() ? (
+                    <div
+                      data-testid="issuer-company-name"
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: 700,
+                        color: INK,
+                        textAlign: 'right',
+                      }}
+                    >
+                      {model.issuerName.trim()}
+                    </div>
+                  ) : (
+                    <span
+                      style={{
+                        fontFamily: FONT_MONO,
+                        fontSize: 8,
+                        color: MUTED,
+                      }}
+                    >
+                      ISSUER / 报价方签章
+                    </span>
+                  )}
+                </div>
+                <div
+                  style={{
+                    borderTop: `0.75px solid ${RULE}`,
+                    paddingTop: 4,
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    fontFamily: FONT_MONO,
+                    fontSize: 7.2,
+                    color: MUTED,
+                  }}
+                >
+                  <span>AUTHORIZED BY</span>
+                  <span>DATE: ____ / __ / __</span>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -1117,7 +1205,9 @@ export function LayoutDRetroAscii({
             }}
           />
           <span style={{ fontWeight: 600, letterSpacing: '0.06em' }}>
-            HOWFROG.STUDIO
+            {showHowfrogBrand
+              ? 'HOWFROG.STUDIO'
+              : (model.issuerName.trim() || 'QUOTATION.SYS').slice(0, 22)}
           </span>
         </div>
         <span style={{ color: MUTED, letterSpacing: '0.08em' }}>

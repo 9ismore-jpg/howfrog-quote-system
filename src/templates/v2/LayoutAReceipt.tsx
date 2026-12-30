@@ -73,6 +73,7 @@ export function LayoutAReceipt({ model, assets, theme }: QuoteTemplateProps) {
   )
 
   const isItems = model.mode === 'items'
+  const showHowfrogBrand = model.brandMode !== 'text-only'
   const compact = !isItems || model.rows.length >= 4
   const rowPadV = isItems
     ? model.rows.length >= 5
@@ -127,46 +128,72 @@ export function LayoutAReceipt({ model, assets, theme }: QuoteTemplateProps) {
           }}
         >
           <div>
-            {/* Pure Logo Header (Fixed slot box prevents any layout shift across logo styles) */}
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                marginBottom: compact ? 16 : 22,
-              }}
-            >
+            {/* Brand Header: HOWFROG Logo for owner/invited; crisp typographic company title (or clean blank) for external users */}
+            {showHowfrogBrand ? (
               <div
-                data-testid="header-logo-slot"
                 style={{
-                  width: 58,
-                  height: 32,
                   display: 'flex',
+                  flexDirection: 'column',
                   alignItems: 'center',
-                  justifyContent: 'center',
-                  marginBottom: compact ? 7 : 10,
-                  flexShrink: 0,
+                  marginBottom: compact ? 16 : 22,
                 }}
               >
-                <img
-                  src={headerMarkUrl}
-                  alt="HOWFROG"
+                <div
+                  data-testid="header-logo-slot"
                   style={{
-                    maxWidth: '100%',
-                    maxHeight: '100%',
-                    width: 'auto',
-                    height: 'auto',
-                    display: 'block',
-                    objectFit: 'contain',
+                    width: 58,
+                    height: 32,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginBottom: compact ? 7 : 10,
+                    flexShrink: 0,
                   }}
+                >
+                  <img
+                    src={headerMarkUrl}
+                    alt="HOWFROG"
+                    style={{
+                      maxWidth: '100%',
+                      maxHeight: '100%',
+                      width: 'auto',
+                      height: 'auto',
+                      display: 'block',
+                      objectFit: 'contain',
+                    }}
+                  />
+                </div>
+                <img
+                  src={wmImg}
+                  alt="HOWFROG"
+                  style={{ height: 17, width: 'auto', display: 'block' }}
                 />
               </div>
-              <img
-                src={wmImg}
-                alt="HOWFROG"
-                style={{ height: 17, width: 'auto', display: 'block' }}
-              />
-            </div>
+            ) : model.issuerName.trim() ? (
+              <div
+                data-testid="external-header-title"
+                style={{
+                  textAlign: 'center',
+                  marginBottom: compact ? 14 : 18,
+                  padding: '2px 0',
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: 15.5,
+                    fontWeight: 700,
+                    letterSpacing: '0.12em',
+                    color: fg,
+                    lineHeight: 1.35,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {model.issuerName.trim()}
+                </div>
+              </div>
+            ) : null}
 
             {/* Meta */}
             <div
@@ -718,33 +745,43 @@ export function LayoutAReceipt({ model, assets, theme }: QuoteTemplateProps) {
                     fontSize: 8.5,
                     color: fgMuted,
                     letterSpacing: '0.12em',
-                    marginBottom: 4,
+                    marginBottom: showHowfrogBrand ? 4 : 8,
                   }}
                 >
                   报价方
                 </div>
-                <img
-                  src={scImg}
-                  alt="Howfrog"
-                  style={{
-                    height: 23,
-                    width: 'auto',
-                    display: 'block',
-                    marginBottom: model.issuerName ? 5 : 0,
-                  }}
-                />
-                {model.issuerName ? (
+                {showHowfrogBrand ? (
+                  <img
+                    src={scImg}
+                    alt="Howfrog"
+                    style={{
+                      height: 23,
+                      width: 'auto',
+                      display: 'block',
+                      marginBottom: model.issuerName ? 5 : 0,
+                    }}
+                  />
+                ) : !model.issuerName.trim() ? (
+                  <div
+                    style={{
+                      width: 150,
+                      borderBottom: `1px solid ${ruleStrong}`,
+                      height: 16,
+                    }}
+                  />
+                ) : null}
+                {model.issuerName.trim() ? (
                   <div
                     data-testid="issuer-company-name"
                     style={{
-                      fontSize: 8.2,
-                      fontWeight: 500,
-                      color: fgSub,
+                      fontSize: showHowfrogBrand ? 8.2 : 9.8,
+                      fontWeight: showHowfrogBrand ? 500 : 600,
+                      color: showHowfrogBrand ? fgSub : fg,
                       letterSpacing: '0.02em',
                       lineHeight: 1.35,
                     }}
                   >
-                    {model.issuerName}
+                    {model.issuerName.trim()}
                   </div>
                 ) : null}
               </div>

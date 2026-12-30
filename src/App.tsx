@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AccountAdminModal } from './components/AccountAdminModal'
+import { AuthGate } from './components/AuthGate'
 import { BrandLogoPicker } from './components/BrandLogoPicker'
 import { CategoryEditor } from './components/CategoryEditor'
 import { HistoryPanel } from './components/HistoryPanel'
@@ -15,7 +17,10 @@ import { QuoteTable } from './components/QuoteTable'
 import { RetroAsciiPanel } from './components/RetroAsciiPanel'
 import { TermsEditor } from './components/TermsEditor'
 import { TopBar } from './components/TopBar'
-import { createIteratedQuote } from './domain/defaultQuote'
+import {
+  createDefaultQuote,
+  createIteratedQuote,
+} from './domain/defaultQuote'
 import { allocateQuote } from './domain/engine'
 import {
   computeLineItemsSummary,
@@ -31,23 +36,53 @@ import type {
 import { downloadQuoteCsv } from './features/export/csv'
 import { downloadQuoteJsonBackup } from './features/export/json'
 import {
+  createCloudQuoteRepository,
   createQuoteRepository,
+  exportDatabaseBackup,
   importDatabaseBackup,
   parseQuoteImport,
+  type QuoteRepositoryLike,
 } from './infrastructure'
 import { isAccessUnlocked, lockAccess } from './lib/accessGate'
+import {
+  CloudApiError,
+  fetchAuthMe,
+  importCloudBackup,
+  logoutAccount,
+  uploadCloudPhoto,
+  type AuthUser,
+  type BrandMode,
+} from './lib/cloudApi'
 import { readPhotoAsDataUrl } from './lib/imageUpload'
 import { useQuoteStore } from './store/quoteStore'
 import { DEFAULT_TEMPLATE_ID, getTemplateById } from './templates/registry'
 import { buildQuoteRenderModel } from './templates/types'
 
-function QuoteWorkspace({ onLock }: { onLock: () => void }) {
-  const repository = useMemo(() => createQuoteRepository(), [])
+function QuoteWorkspace({
+  user,
+  onUserUpdated,
+  onLock,
+}: {
+  user?: AuthUser | null
+  onUserUpdated?: (next: AuthUser) => void
+  onLock: () => void
+}) {
+  const isCloudMode = Boolean(user)
+  const canUseHowfrogBrand = !user || user.canUseHowfrogBrand
+  const brandMode: BrandMode = canUseHowfrogBrand ? 'howfrog' : 'text-only'
+  const defaultIssuerForNew = user ? user.defaultIssuerName : undefined
+
+  const repository: QuoteRepositoryLike = useMemo(
+    () =>
+      isCloudMode ? createCloudQuoteRepository() : createQuoteRepository(),
+    [isCloudMode],
+  )
   const importRef = useRef<HTMLInputElement>(null)
   const photoUploadRef = useRef<HTMLInputElement>(null)
   const [hydrated, setHydrated] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [projectsOpen, setProjectsOpen] = useState(false)
+  const [accountOpen, setAccountOpen] = useState(false)
   const [projectsLaunchMode, setProjectsLaunchMode] =
     useState<ProjectDrawerLaunchMode>('current')
   const [versions, setVersions] = useState<QuoteVersion[]>([])
@@ -111,8 +146,8 @@ function QuoteWorkspace({ onLock }: { onLock: () => void }) {
   )
 
   const renderModel = useMemo(
-    () => buildQuoteRenderModel(quote, allocation, lineSummary),
-    [quote, allocation, lineSummary],
+    () => buildQuoteRenderModel(quote, allocation, lineSummary, { brandMode }),
+    [quote, allocation, lineSummary, brandMode],
   )
 
   const currentFolder = useMemo(
@@ -145,38 +180,71 @@ function QuoteWorkspace({ onLock }: { onLock: () => void }) {
     setProjectsOpen(true)
   }, [])
 
+  const hydrateWorkspace = useCallback(async () => {
+    await repository.ensureFoldersForOrphanQuotes()
+    const documents = await repository.listDocuments()
+
+    if (documents[0]) {
+      setQuote(documents[0])
+      setVersions(await repository.listVersions(documents[0].id))
+    } else {
+      const starter = createDefaultQuote({
+        brandMode,
+        issuerName: defaultIssuerForNew,
+      })
+      const initialFolder = await repository.createProject({
+        name: starter.metadata.projectName || '默认项目',
+        customerName:
+          starter.metadata.customerName === '待填写客户名称'
+            ? ''
+            : starter.metadata.customerName,
+      })
+      const seededQuote = {
+        ...starter,
+        folderId: initialFolder.id,
+        quoteTitle: starter.quoteTitle || '初版报价',
+      }
+      await repository.save(seededQuote)
+      setQuote(seededQuote)
+      setVersions([])
+      setSaveState('saved', new Date().toISOString())
+    }
+    await refreshLibrary()
+    return documents.length
+  }, [
+    brandMode,
+    defaultIssuerForNew,
+    refreshLibrary,
+    repository,
+    setQuote,
+    setSaveState,
+  ])
+
   useEffect(() => {
     let active = true
     const hydrate = async () => {
       try {
-        await repository.ensureFoldersForOrphanQuotes()
-        const documents = await repository.listDocuments()
+        const existingDocCount = await hydrateWorkspace()
         if (!active) return
-
-        if (documents[0]) {
-          setQuote(documents[0])
-          setVersions(await repository.listVersions(documents[0].id))
-        } else {
-          const initialFolder = await repository.createProject({
-            name: quote.metadata.projectName || '默认项目',
-            customerName:
-              quote.metadata.customerName === '待填写客户名称'
-                ? ''
-                : quote.metadata.customerName,
-          })
-          const seededQuote = {
-            ...quote,
-            folderId: initialFolder.id,
-            quoteTitle: quote.quoteTitle || '初版报价',
+        if (user?.role === 'owner' && existingDocCount === 0) {
+          try {
+            const legacy = await exportDatabaseBackup()
+            if (active && legacy.quotes.length > 0) {
+              notify(
+                `检测到本机旧版（3001）有 ${legacy.quotes.length} 份报价，点右上角「后台 / 账号」可一键备份并导入云端。`,
+              )
+            }
+          } catch {
+            // Ignore local IndexedDB inspection failure
           }
-          await repository.save(seededQuote)
-          setQuote(seededQuote)
-          setSaveState('saved', new Date().toISOString())
         }
-        await refreshLibrary()
       } catch (error) {
+        if (error instanceof CloudApiError && error.status === 401) {
+          onLock()
+          return
+        }
         notify(
-          error instanceof Error ? error.message : '无法读取本地报价。',
+          error instanceof Error ? error.message : '无法读取报价数据。',
           true,
         )
       } finally {
@@ -187,8 +255,7 @@ function QuoteWorkspace({ onLock }: { onLock: () => void }) {
     return () => {
       active = false
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [notify, refreshLibrary, repository, setQuote, setSaveState])
+  }, [hydrateWorkspace, notify, onLock, user?.role])
 
   useEffect(() => {
     if (!hydrated) return
@@ -266,6 +333,8 @@ function QuoteWorkspace({ onLock }: { onLock: () => void }) {
         quoteTitle: input.firstQuoteTitle || '初版报价',
         projectName: folder.name,
         customerName: folder.customerName || '待填写客户名称',
+        brandMode,
+        issuerName: defaultIssuerForNew,
       })
       await repository.save(fresh)
       setVersions([])
@@ -315,6 +384,8 @@ function QuoteWorkspace({ onLock }: { onLock: () => void }) {
             folderId: fallbackFolder.id,
             quoteTitle: '初版报价',
             projectName: fallbackFolder.name,
+            brandMode,
+            issuerName: defaultIssuerForNew,
           })
           await repository.save(fresh)
           setVersions([])
@@ -343,6 +414,8 @@ function QuoteWorkspace({ onLock }: { onLock: () => void }) {
         quoteTitle: quoteTitle || `方案 ${siblings.length + 1}`,
         projectName: folder?.name || '未命名项目',
         customerName: folder?.customerName || '待填写客户名称',
+        brandMode,
+        issuerName: defaultIssuerForNew,
       })
       await repository.save(fresh)
       setVersions([])
@@ -462,6 +535,8 @@ function QuoteWorkspace({ onLock }: { onLock: () => void }) {
             quoteTitle: '初版报价',
             projectName: folder.name,
             customerName: folder.customerName || '待填写客户名称',
+            brandMode,
+            issuerName: defaultIssuerForNew,
           })
           await repository.save(fresh)
           setVersions([])
@@ -524,6 +599,22 @@ function QuoteWorkspace({ onLock }: { onLock: () => void }) {
     try {
       const text = await file.text()
       const parsed = parseQuoteImport(text)
+      if (isCloudMode) {
+        const result = await importCloudBackup(parsed.backup, 'merge')
+        const imported = parsed.backup.quotes[0]
+        if (imported) {
+          const saved = await repository.get(imported.id)
+          if (saved) setQuote(saved)
+          await refreshVersions(imported.id)
+        }
+        await refreshLibrary()
+        const warningText = parsed.warnings.length
+          ? ` ${parsed.warnings.join(' ')}`
+          : ''
+        notify(`已导入 ${result.quoteCount} 份报价到您的云端空间。${warningText}`)
+        return
+      }
+
       const result = await importDatabaseBackup(text, { mode: 'merge' })
       await repository.ensureFoldersForOrphanQuotes()
       const imported = parsed.backup.quotes[0]
@@ -596,7 +687,13 @@ function QuoteWorkspace({ onLock }: { onLock: () => void }) {
         /[\\/:*?"<>|]/g,
         '_',
       )
-      document.title = `HOWFROG_${safeProject}_${quote.metadata.quoteNumber}_${quote.metadata.quoteDate}`
+      const brandPrefix = canUseHowfrogBrand
+        ? 'HOWFROG'
+        : (quote.metadata.issuerName?.trim() || 'QUOTATION').replace(
+            /[\\/:*?"<>|]/g,
+            '_',
+          )
+      document.title = `${brandPrefix}_${safeProject}_${quote.metadata.quoteNumber}_${quote.metadata.quoteDate}`
       window.print()
       window.setTimeout(() => {
         document.title = previousTitle
@@ -618,9 +715,17 @@ function QuoteWorkspace({ onLock }: { onLock: () => void }) {
 
   const handleUploadVintagePhoto = async (file: File) => {
     try {
-      const dataUrl = await readPhotoAsDataUrl(file)
+      const compressedDataUrl = await readPhotoAsDataUrl(file)
+      let storedUrl = compressedDataUrl
+      if (isCloudMode) {
+        try {
+          storedUrl = await uploadCloudPhoto(compressedDataUrl)
+        } catch {
+          storedUrl = compressedDataUrl
+        }
+      }
       updatePhotoOverlay(
-        { dataUrl, visible: true },
+        { dataUrl: storedUrl, visible: true },
         { recordHistory: true },
       )
       notify('照片已上传，可直接在右侧报价单上拖拽挪位或拉动右下角缩放。')
@@ -632,8 +737,10 @@ function QuoteWorkspace({ onLock }: { onLock: () => void }) {
   if (!hydrated) {
     return (
       <main className="loading-screen">
-        <div className="brand-mark-fallback">HOWFROG</div>
-        <span>正在读取本地项目文件夹</span>
+        <div className="brand-mark-fallback">
+          {canUseHowfrogBrand ? 'HOWFROG' : 'QUOTE STUDIO'}
+        </div>
+        <span>{isCloudMode ? '正在同步云端项目文件夹' : '正在读取本地项目文件夹'}</span>
       </main>
     )
   }
@@ -665,11 +772,14 @@ function QuoteWorkspace({ onLock }: { onLock: () => void }) {
         onExportPdf={() => void exportPdf()}
         onLock={onLock}
         exportDisabled={!canExport}
+        user={user}
+        onOpenAccount={isCloudMode ? () => setAccountOpen(true) : undefined}
       />
 
       <main className="workspace-split">
         <aside className="editor-column">
           <BrandLogoPicker
+            canUseHowfrogBrand={canUseHowfrogBrand}
             style={renderModel.headerLogoStyle}
             color={renderModel.headerLogoColor}
             theme={activeTemplate.theme}
@@ -703,6 +813,7 @@ function QuoteWorkspace({ onLock }: { onLock: () => void }) {
           {activeTemplateId === 'v3-d-retro' && (
             <RetroAsciiPanel
               config={renderModel.retroAscii}
+              canUseHowfrogBrand={canUseHowfrogBrand}
               onChange={(patch) => updateRetroAscii(patch)}
             />
           )}
@@ -768,14 +879,18 @@ function QuoteWorkspace({ onLock }: { onLock: () => void }) {
           )}
 
           <TermsEditor
-            terms={quote.terms ?? createDefaultTerms()}
+            terms={quote.terms ?? createDefaultTerms(brandMode)}
             showClientSign={quote.showClientSign ?? true}
             onAddTerm={addTerm}
             onUpdateTerm={updateTerm}
             onRemoveTerm={removeTerm}
             onResetTerms={() => {
-              resetTerms()
-              notify('已恢复 HOWFROG 默认 5 条声明')
+              resetTerms(brandMode)
+              notify(
+                canUseHowfrogBrand
+                  ? '已恢复 HOWFROG 默认 5 条声明'
+                  : '已恢复通用默认 5 条声明',
+              )
             }}
             onToggleClientSign={(showClientSign) =>
               updateQuote((current) => ({ ...current, showClientSign }))
@@ -821,6 +936,20 @@ function QuoteWorkspace({ onLock }: { onLock: () => void }) {
         onDeleteQuote={deleteLocalQuote}
       />
 
+      {user && onUserUpdated && (
+        <AccountAdminModal
+          open={accountOpen}
+          user={user}
+          onClose={() => setAccountOpen(false)}
+          onUserUpdated={onUserUpdated}
+          onDataImported={async () => {
+            await hydrateWorkspace()
+          }}
+          onLogout={onLock}
+          onNotify={notify}
+        />
+      )}
+
       {toast && (
         <div
           className={`toast${toast.error ? ' is-error' : ''}`}
@@ -834,17 +963,82 @@ function QuoteWorkspace({ onLock }: { onLock: () => void }) {
 }
 
 function App() {
-  const [unlocked, setUnlocked] = useState<boolean>(() => isAccessUnlocked())
+  const [authBooting, setAuthBooting] = useState(true)
+  const [cloudAvailable, setCloudAvailable] = useState(false)
+  const [ownerInitialized, setOwnerInitialized] = useState(true)
+  const [cloudUser, setCloudUser] = useState<AuthUser | null>(null)
+  const [localUnlocked, setLocalUnlocked] = useState<boolean>(() =>
+    isAccessUnlocked(),
+  )
 
-  if (!unlocked) {
-    return <PasscodeGate onUnlock={() => setUnlocked(true)} />
+  useEffect(() => {
+    let active = true
+    const checkCloud = async () => {
+      try {
+        const res = await fetchAuthMe()
+        if (!active) return
+        setCloudAvailable(true)
+        setOwnerInitialized(res.ownerInitialized)
+        setCloudUser(res.user)
+      } catch {
+        if (!active) return
+        setCloudAvailable(false)
+      } finally {
+        if (active) setAuthBooting(false)
+      }
+    }
+    void checkCloud()
+    return () => {
+      active = false
+    }
+  }, [])
+
+  if (authBooting) {
+    return (
+      <main className="loading-screen">
+        <div className="brand-mark-fallback">HOWFROG</div>
+        <span>正在连接云端服务</span>
+      </main>
+    )
+  }
+
+  if (cloudAvailable) {
+    if (!cloudUser) {
+      return (
+        <AuthGate
+          ownerInitialized={ownerInitialized}
+          onAuthenticated={(nextUser) => {
+            setOwnerInitialized(true)
+            setCloudUser(nextUser)
+          }}
+        />
+      )
+    }
+
+    return (
+      <QuoteWorkspace
+        key={cloudUser.id}
+        user={cloudUser}
+        onUserUpdated={(next) => setCloudUser(next)}
+        onLock={() => {
+          void logoutAccount().finally(() => {
+            setCloudUser(null)
+          })
+        }}
+      />
+    )
+  }
+
+  if (!localUnlocked) {
+    return <PasscodeGate onUnlock={() => setLocalUnlocked(true)} />
   }
 
   return (
     <QuoteWorkspace
+      key="local"
       onLock={() => {
         lockAccess()
-        setUnlocked(false)
+        setLocalUnlocked(false)
       }}
     />
   )

@@ -22,6 +22,7 @@ import {
 } from './v3/asciiPresets'
 
 export type TemplateThemeMode = 'light' | 'dark'
+export type QuoteBrandMode = 'howfrog' | 'text-only'
 
 export interface BrandAssets {
   markLime: string
@@ -46,6 +47,7 @@ export interface RenderLineRow {
 }
 
 export interface QuoteRenderModel {
+  brandMode: QuoteBrandMode
   mode: QuoteDocument['mode']
   docNo: string
   issueDate: string
@@ -114,7 +116,9 @@ export function buildQuoteRenderModel(
   quote: QuoteDocument,
   allocation: QuoteAllocation,
   lineSummary: LineItemsSummary,
+  options: { brandMode?: QuoteBrandMode } = {},
 ): QuoteRenderModel {
+  const brandMode: QuoteBrandMode = options.brandMode ?? 'howfrog'
   const taxPct = Number((quote.taxRateBps / 100).toFixed(2))
   const taxRatePercentText = Number.isInteger(taxPct)
     ? String(taxPct)
@@ -122,7 +126,10 @@ export function buildQuoteRenderModel(
   const validLabel =
     quote.metadata.validLabel?.trim() ||
     (quote.metadata.validUntil ? `至 ${quote.metadata.validUntil}` : '3 个工作日')
-  const issuerName = quote.metadata.issuerName ?? DEFAULT_ISSUER_NAME
+  const issuerName =
+    brandMode === 'text-only'
+      ? (quote.metadata.issuerName ?? '').trim()
+      : (quote.metadata.issuerName ?? DEFAULT_ISSUER_NAME)
   const headerLogoStyle = quote.headerLogoStyle ?? DEFAULT_HEADER_LOGO_STYLE
   const headerLogoColor = quote.headerLogoColor ?? DEFAULT_HEADER_LOGO_COLOR
   const photoOverlay = resolvePhotoOverlay(quote.photoOverlay)
@@ -144,6 +151,7 @@ export function buildQuoteRenderModel(
       quote.packageTotalCents,
     )
     return {
+      brandMode,
       mode: quote.mode,
       docNo: quote.metadata.quoteNumber,
       issueDate: quote.metadata.quoteDate,
@@ -200,6 +208,7 @@ export function buildQuoteRenderModel(
   )
 
   return {
+    brandMode,
     mode: quote.mode,
     docNo: quote.metadata.quoteNumber,
     issueDate: quote.metadata.quoteDate,

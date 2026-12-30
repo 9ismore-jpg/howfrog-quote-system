@@ -1,4 +1,5 @@
 export * from './backup'
+export * from './cloudQuoteRepository'
 export * from './database'
 export * from './quoteRepository'
 export * from './r14Migration'

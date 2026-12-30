@@ -10,6 +10,7 @@ import {
 import type { TemplateThemeMode } from '../templates/types'
 
 interface BrandLogoPickerProps {
+  canUseHowfrogBrand?: boolean
   style: HeaderLogoStyle
   color: HeaderLogoColor
   theme: TemplateThemeMode
@@ -20,6 +21,7 @@ interface BrandLogoPickerProps {
 }
 
 export function BrandLogoPicker({
+  canUseHowfrogBrand = true,
   style,
   color,
   theme,
@@ -28,6 +30,29 @@ export function BrandLogoPicker({
   onChangeColor,
   onChangeIssuerName,
 }: BrandLogoPickerProps) {
+  if (!canUseHowfrogBrand) {
+    return (
+      <section className="panel-card" aria-label="报价方抬头设置">
+        <div className="panel-card-head">
+          <h2>报价方公司抬头</h2>
+          <span className="mono-sub">纯文字版式 · 严格单页 A4</span>
+        </div>
+        <label className="field">
+          <span>报价方公司 / 工作室名称（留空则不显示抬头）</span>
+          <input
+            aria-label="报价方公司抬头"
+            value={issuerName}
+            placeholder="请输入您的公司或工作室全称"
+            onChange={(event) => onChangeIssuerName(event.target.value)}
+          />
+        </label>
+        <p className="external-brand-note">
+          外部账号采用无 Logo 纯文字版式（不支持上传 Logo），以确保导出 PDF 严格保持标准单页 A4 排版。如持有好蛙邀请码，可在右上角「账号」中解锁 HOWFROG 品牌 Logo。
+        </p>
+      </section>
+    )
+  }
+
   const effectiveColor = coerceLogoColorForTheme(color, theme).color
   const thumbBg = theme === 'dark' ? '#141413' : '#f4f4f0'
 

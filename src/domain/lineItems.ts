@@ -23,7 +23,21 @@ export function addWorkdays(dateString: string, workdays: number): string {
   return localDateString(date)
 }
 
-export function createDefaultLineItems(): LineQuoteItem[] {
+export function createDefaultLineItems(
+  brandMode: 'howfrog' | 'text-only' = 'howfrog',
+): LineQuoteItem[] {
+  if (brandMode === 'text-only') {
+    return [
+      {
+        id: createId('line'),
+        titleZh: '项目制作与交付细则',
+        titleEn: 'Project Deliverable Item',
+        qty: 1,
+        unit: '项',
+        unitPriceCents: 1_000_000,
+      },
+    ]
+  }
   return [
     {
       id: createId('line'),
@@ -44,7 +58,9 @@ export function createDefaultLineItems(): LineQuoteItem[] {
   ]
 }
 
-export function createDefaultTerms(): QuoteTerm[] {
+export function createDefaultTerms(
+  brandMode: 'howfrog' | 'text-only' = 'howfrog',
+): QuoteTerm[] {
   return [
     {
       id: createId('term'),
@@ -64,7 +80,10 @@ export function createDefaultTerms(): QuoteTerm[] {
     {
       id: createId('term'),
       title: '源文件与版权',
-      body: '项目原文件与版权归属甲方，乙方（HOWFROG）保留项目署名权。',
+      body:
+        brandMode === 'text-only'
+          ? '项目原文件与版权归属甲方，乙方保留项目署名权。'
+          : '项目原文件与版权归属甲方，乙方（HOWFROG）保留项目署名权。',
     },
     {
       id: createId('term'),
