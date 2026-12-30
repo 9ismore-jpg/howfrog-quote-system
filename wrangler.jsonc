@@ -6,6 +6,10 @@
   "compatibility_date": "2026-12-30",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
+  "routes": [
+    { "pattern": "quote.howfrog.vip", "custom_domain": true },
+    { "pattern": "quote-cloud.howfrog.vip", "custom_domain": true }
+  ],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
