@@ -2,6 +2,7 @@
   "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
   "name": "howfrog-quote-cloud",
   "main": "dist-worker/worker.js",
+  "no_bundle": true,
   "compatibility_date": "2026-12-30",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
